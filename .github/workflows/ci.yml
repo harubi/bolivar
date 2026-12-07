@@ -80,6 +80,8 @@ jobs:
           # v6's default "enhanced" cache is proprietary; using it accepts
           # its Terms of Use. "basic" is the MIT-licensed cache.
           cache-provider: basic
+      - name: Setup Rust
+        run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/master' }}
@@ -89,6 +91,7 @@ jobs:
         run: |
           mkdir -p crates/ffi/jvm/natives/linux-x86-64
           cp target/release/libbolivar.so crates/ffi/jvm/natives/linux-x86-64/
+          ./scripts/stage-typst-fonts.sh
       - name: Gradle check
         run: ./gradlew check
         working-directory: crates/ffi/jvm
@@ -173,5 +176,10 @@ jobs:
           document = PDFDocument(PDFParser(BytesIO(fixture.read_bytes())))
           pages = list(PDFPage.create_pages(document))
           assert pages, "expected at least one parsed page"
+
+          import bolivar
+          created = bolivar.compile_typst("= Smoke Check\nRound-trip works.", system_fonts=False)
+          assert created.startswith(b"%PDF-")
+          assert "Smoke Check" in bolivar.extract_text(created)
           print("cross-platform smoke check passed")
           PY
