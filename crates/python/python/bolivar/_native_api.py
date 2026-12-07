@@ -43,6 +43,15 @@ if TYPE_CHECKING:
         CMapDB as CMapDB,
     )
     from bolivar._bolivar import (
+        CompileError as CompileError,
+    )
+    from bolivar._bolivar import (
+        CompileResult as CompileResult,
+    )
+    from bolivar._bolivar import (
+        Diagnostic as Diagnostic,
+    )
+    from bolivar._bolivar import (
         EncodingDB as EncodingDB,
     )
     from bolivar._bolivar import (
@@ -148,6 +157,9 @@ if TYPE_CHECKING:
         TextConverter as TextConverter,
     )
     from bolivar._bolivar import (
+        TypstCompiler as TypstCompiler,
+    )
+    from bolivar._bolivar import (
         UnicodeMap as UnicodeMap,
     )
     from bolivar._bolivar import (
@@ -167,6 +179,21 @@ if TYPE_CHECKING:
     )
     from bolivar._bolivar import (
         asciihexdecode as asciihexdecode,
+    )
+    from bolivar._bolivar import (
+        compile_html as compile_html,
+    )
+    from bolivar._bolivar import (
+        compile_markdown as compile_markdown,
+    )
+    from bolivar._bolivar import (
+        compile_typst as compile_typst,
+    )
+    from bolivar._bolivar import (
+        compile_typst_async as compile_typst_async,
+    )
+    from bolivar._bolivar import (
+        compile_typst_file as compile_typst_file,
     )
     from bolivar._bolivar import (
         decode_text as decode_text,

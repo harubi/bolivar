@@ -4,9 +4,10 @@ build-backend = "maturin"
 
 [project]
 name = "bolivar"
-description = "Fast PDF content extraction, written in Rust with Python bindings"
+description = "Fast PDF toolkit for extraction and Typst-powered PDF creation, written in Rust with Python bindings"
 requires-python = ">=3.11"
 license = "MIT"
+license-files = ["LICENSE", "crates/icu/LICENSE-ICU", "crates/typst/THIRD_PARTY_LICENSES"]
 authors = [{ name = "Ahmed Aloufi", email = "936636+harubi@users.noreply.github.com" }]
 readme = "README.md"
 classifiers = [
@@ -46,6 +47,7 @@ include = [
     "rust-toolchain.toml",
     "LICENSE",
     "crates/icu/LICENSE-ICU",
+    "crates/typst/THIRD_PARTY_LICENSES",
 ]
 
 [tool.uv]
