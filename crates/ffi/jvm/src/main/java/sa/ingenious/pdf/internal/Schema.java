@@ -419,6 +419,42 @@ public final class Schema {
     }
   }
 
+  /** Compiled PDF output and structured diagnostics. */
+  public static final class Compile {
+    private Compile() {}
+
+    public enum Col implements Schema.Col {
+      Pdf(U8),
+      DiagSeverity(I32),
+      DiagMessage(I32),
+      DiagFile(I32),
+      DiagLine(I32),
+      DiagColumn(I32),
+      DiagHintRange(I32),
+      DiagHints(I32);
+
+      private final Elem elem;
+
+      Col(Elem elem) {
+        this.elem = elem;
+      }
+
+      @Override
+      public int index() {
+        return OWN + ordinal();
+      }
+
+      @Override
+      public Elem elem() {
+        return elem;
+      }
+    }
+
+    public enum IntSlot {
+      PageCount
+    }
+  }
+
   private static final Enum<?>[] NONE = {};
 
   /** Every batch kind with its native number. */
@@ -456,7 +492,8 @@ public final class Schema {
         NONE,
         Metadata.RangeSlot.values(),
         Metadata.FlagBit.values()),
-    TEXT(8, columns(Text.Col.values()), NONE, NONE, NONE, NONE);
+    TEXT(8, columns(Text.Col.values()), NONE, NONE, NONE, NONE),
+    COMPILE(9, columns(Compile.Col.values()), Compile.IntSlot.values(), NONE, NONE, NONE);
 
     private final int number;
     private final List<Col> columns;

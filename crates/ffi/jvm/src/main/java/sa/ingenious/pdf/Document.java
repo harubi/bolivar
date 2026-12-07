@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 import sa.ingenious.pdf.internal.Native;
 import sa.ingenious.pdf.internal.NativeLoader;
 import sa.ingenious.pdf.internal.NativeResource;
+import sa.ingenious.pdf.internal.ReadNative;
 import sa.ingenious.pdf.internal.Schema;
 
 /**
@@ -35,7 +36,7 @@ public final class Document implements AutoCloseable {
   private final NativeResource resource;
 
   private Document(MemorySegment handle) {
-    this.resource = new NativeResource(this, handle, Native::documentFree);
+    this.resource = new NativeResource(this, handle, ReadNative::documentFree);
   }
 
   // ---- opening ------------------------------------------------------------------------------
@@ -50,7 +51,7 @@ public final class Document implements AutoCloseable {
     Objects.requireNonNull(path, "path");
     Native.ensureLoaded();
     try (var arena = Arena.ofConfined()) {
-      return new Document(Native.openPath(path, NativeStructs.options(options, arena)));
+      return wrapHandle(ReadNative.openPath(path, NativeStructs.options(options, arena)));
     }
   }
 
@@ -59,6 +60,7 @@ public final class Document implements AutoCloseable {
   }
 
   public static Document open(Path path, Options options) {
+    Objects.requireNonNull(path, "path");
     return open(path.toString(), options);
   }
 
@@ -67,6 +69,7 @@ public final class Document implements AutoCloseable {
   }
 
   public static Document open(File file, Options options) {
+    Objects.requireNonNull(file, "file");
     return open(file.getPath(), options);
   }
 
@@ -78,6 +81,14 @@ public final class Document implements AutoCloseable {
   public static Document open(byte[] bytes, Options options) {
     Objects.requireNonNull(bytes, "bytes");
     return openCopy(MemorySegment.ofArray(bytes), options);
+  }
+
+  /**
+   * Open PDF bytes held in a memory segment. They are copied once, so the segment may be freed as
+   * soon as this returns.
+   */
+  public static Document open(MemorySegment bytes) {
+    return open(bytes, Options.DEFAULT);
   }
 
   /**
@@ -105,32 +116,34 @@ public final class Document implements AutoCloseable {
   }
 
   private static Document readStream(InputStream stream, MemorySegment nativeOptions) {
-    Native.Buffer buffer = Native.bufferAlloc(INITIAL_STREAM_BUFFER);
+    ReadNative.Buffer buffer = ReadNative.bufferAlloc(INITIAL_STREAM_BUFFER);
     long filled = 0;
     boolean owned = true;
-    try (stream;
-        ReadableByteChannel channel = Channels.newChannel(stream)) {
-      while (true) {
-        if (filled == buffer.data().byteSize()) {
-          buffer =
-              Native.bufferGrow(
-                  buffer.handle(), filled, Math.multiplyExact(buffer.data().byteSize(), 2L));
+    try {
+      try (stream;
+          ReadableByteChannel channel = Channels.newChannel(stream)) {
+        while (true) {
+          if (filled == buffer.data().byteSize()) {
+            buffer =
+                ReadNative.bufferGrow(
+                    buffer.handle(), filled, Math.multiplyExact(buffer.data().byteSize(), 2L));
+          }
+          // A ByteBuffer holds at most Integer.MAX_VALUE bytes, so read in bounded chunks.
+          long room = Math.min(buffer.data().byteSize() - filled, MAX_READ);
+          int read = channel.read(buffer.data().asSlice(filled, room).asByteBuffer());
+          if (read < 0) {
+            break;
+          }
+          filled += read;
         }
-        // A ByteBuffer holds at most Integer.MAX_VALUE bytes, so read in bounded chunks.
-        long room = Math.min(buffer.data().byteSize() - filled, MAX_READ);
-        int read = channel.read(buffer.data().asSlice(filled, room).asByteBuffer());
-        if (read < 0) {
-          break;
-        }
-        filled += read;
+      } catch (IOException error) {
+        throw new PdfException.IoError(String.valueOf(error.getMessage()), error);
       }
       owned = false;
-      return new Document(Native.openBuffer(buffer.handle(), filled, nativeOptions));
-    } catch (IOException error) {
-      throw new PdfException.IoError(String.valueOf(error.getMessage()), error);
+      return wrapHandle(ReadNative.openBuffer(buffer.handle(), filled, nativeOptions));
     } finally {
       if (owned) {
-        Native.bufferFree(buffer.handle());
+        ReadNative.bufferFree(buffer.handle());
       }
     }
   }
@@ -141,14 +154,23 @@ public final class Document implements AutoCloseable {
       // Built before the buffer, so a failure here cannot leak it.
       MemorySegment nativeOptions = NativeStructs.options(options, arena);
       long size = bytes.byteSize();
-      Native.Buffer buffer = Native.bufferAlloc(Math.max(size, 1));
+      ReadNative.Buffer buffer = ReadNative.bufferAlloc(Math.max(size, 1));
       try {
         MemorySegment.copy(bytes, 0, buffer.data(), 0, size);
       } catch (RuntimeException | Error error) {
-        Native.bufferFree(buffer.handle());
+        ReadNative.bufferFree(buffer.handle());
         throw error;
       }
-      return new Document(Native.openBuffer(buffer.handle(), size, nativeOptions));
+      return wrapHandle(ReadNative.openBuffer(buffer.handle(), size, nativeOptions));
+    }
+  }
+
+  private static Document wrapHandle(MemorySegment handle) {
+    try {
+      return new Document(handle);
+    } catch (RuntimeException | Error error) {
+      ReadNative.documentFree(handle);
+      throw error;
     }
   }
 
@@ -166,18 +188,20 @@ public final class Document implements AutoCloseable {
   }
 
   public static String extractText(Path path) {
-    return extractText(path.toString(), Options.DEFAULT);
+    return extractText(path, Options.DEFAULT);
   }
 
   public static String extractText(Path path, Options options) {
+    Objects.requireNonNull(path, "path");
     return extractText(path.toString(), options);
   }
 
   public static String extractText(File file) {
-    return extractText(file.getPath(), Options.DEFAULT);
+    return extractText(file, Options.DEFAULT);
   }
 
   public static String extractText(File file, Options options) {
+    Objects.requireNonNull(file, "file");
     return extractText(file.getPath(), options);
   }
 
@@ -240,12 +264,12 @@ public final class Document implements AutoCloseable {
             tables == null ? MemorySegment.NULL : NativeStructs.tableOptions(tables, arena);
         MemorySegment nativeSelection =
             NativeStructs.cursorOptions(withTableMaxPages(selection, tables), arena);
-        MemorySegment cursor = Native.cursorOpen(handle, kind, nativeTables, nativeSelection);
+        MemorySegment cursor = ReadNative.cursorOpen(handle, kind, nativeTables, nativeSelection);
         try {
           return new Cursor<>(cursor, kind, decoder);
         } catch (RuntimeException | Error error) {
           // Not yet owned by a Cursor, so nothing else would free it.
-          Native.cursorFree(cursor);
+          ReadNative.cursorFree(cursor);
           throw error;
         }
       }
@@ -269,26 +293,26 @@ public final class Document implements AutoCloseable {
 
   /** The whole document's text, pages separated by form feeds. */
   public String text() {
-    return read(handle -> Decode.text(Native.documentText(handle)));
+    return read(handle -> Decode.text(ReadNative.documentText(handle)));
   }
 
   public Metadata metadata() {
-    return read(handle -> Decode.metadata(Native.documentMetadata(handle)));
+    return read(handle -> Decode.metadata(ReadNative.documentMetadata(handle)));
   }
 
   /** The pages in the file, as the document declares them in its page tree count. */
   public int declaredPageCount() {
-    return read(handle -> Math.toIntExact(Native.documentCounts(handle)[0]));
+    return read(handle -> Math.toIntExact(ReadNative.documentCounts(handle)[0]));
   }
 
   /** The pages this document's options select; every cursor reads within these. */
   public int pageCount() {
-    return read(handle -> Math.toIntExact(Native.documentCounts(handle)[1]));
+    return read(handle -> Math.toIntExact(ReadNative.documentCounts(handle)[1]));
   }
 
   /** One 1-based page with nothing dropped. */
   public RawPage rawPage(int pageNumber) {
-    return read(handle -> new RawPage(Native.documentRawPage(handle, pageNumber)));
+    return read(handle -> new RawPage(ReadNative.documentRawPage(handle, pageNumber)));
   }
 
   /** The laid-out pages, one at a time. */

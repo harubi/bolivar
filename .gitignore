@@ -475,10 +475,11 @@ node_modules/
 crates/ffi/jvm/.gradle/
 crates/ffi/jvm/build/
 crates/ffi/jvm/natives/
+crates/ffi/jvm/fonts/
 crates/ffi/jvm/.classpath
 crates/ffi/jvm/.project
 crates/ffi/jvm/.settings/
 crates/ffi/jvm/bin/
 crates/ffi/jvm/.cpcache/
-crates/ffi/jvm/.clj-kondo/.cache/
-crates/ffi/jvm/.lsp/
+**/.clj-kondo/.cache/
+**/.lsp/

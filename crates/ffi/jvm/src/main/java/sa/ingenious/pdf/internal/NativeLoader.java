@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -46,6 +47,7 @@ public final class NativeLoader {
   private static final Pattern SHA256_HEX = Pattern.compile("[0-9a-f]{64}");
 
   private static volatile @Nullable SymbolLookup lookup;
+  private static volatile @Nullable String cachedJarVersion;
 
   /**
    * The loaded library, located and loaded once. A failure is not remembered: the next call tries
@@ -154,6 +156,41 @@ public final class NativeLoader {
     return extract(bytes, hash, fileName);
   }
 
+  /**
+   * Extract a jar resource other than the native library (a bundled font) to the cache, checked
+   * against {@code hash} when the build recorded one. A verified cached copy is reused without
+   * reading the jar.
+   *
+   * @throws IllegalStateException when the resource is missing or does not match {@code hash}
+   */
+  static Path extractResource(String resource, @Nullable String hash, String fileName)
+      throws IOException {
+    if (hash != null) {
+      Path target = target(hash, fileName);
+      if (matches(target, hash)) {
+        return target;
+      }
+    }
+    byte[] bytes;
+    try (InputStream stream = NativeLoader.class.getResourceAsStream(resource)) {
+      if (stream == null) {
+        throw new IllegalStateException("This jar has no Bolivar resource " + resource);
+      }
+      bytes = stream.readAllBytes();
+    }
+    String actual = sha256(bytes);
+    if (hash != null && !hash.equals(actual)) {
+      throw new IllegalStateException(
+          "The Bolivar resource " + resource + " does not match its recorded SHA-256");
+    }
+    return extract(bytes, actual, fileName);
+  }
+
+  /** True for 64 lower-case hex digits, the form of a recorded SHA-256. */
+  static boolean isSha256(String text) {
+    return SHA256_HEX.matcher(text).matches();
+  }
+
   /** Extract {@code bytes} to the cache; for tests and for jars without recorded hashes. */
   static Path extract(byte[] bytes, String fileName) throws IOException {
     return extract(bytes, sha256(bytes), fileName);
@@ -165,8 +202,15 @@ public final class NativeLoader {
     return dir.resolve(fileName);
   }
 
-  private static boolean matches(Path target, String hash) throws IOException {
-    return Files.isRegularFile(target) && sha256(Files.readAllBytes(target)).equals(hash);
+  private static boolean matches(Path target, String hash) {
+    if (!Files.isRegularFile(target)) {
+      return false;
+    }
+    try {
+      return sha256(target).equals(hash);
+    } catch (IOException error) {
+      return false;
+    }
   }
 
   private static Path extract(byte[] bytes, String hash, String fileName) throws IOException {
@@ -174,7 +218,7 @@ public final class NativeLoader {
     if (matches(target, hash)) {
       return target;
     }
-    LOG.log(Level.DEBUG, "Extracting the Bolivar native library to {0}", target);
+    LOG.log(Level.DEBUG, "Extracting {0} to the Bolivar cache", target);
     Path temp = Files.createTempFile(target.getParent(), fileName, ".tmp");
     try {
       Files.write(temp, bytes);
@@ -187,7 +231,7 @@ public final class NativeLoader {
       // unverified.
       if (!matches(target, hash)) {
         throw new IllegalStateException(
-            "The extracted Bolivar native library at " + target + " does not match its SHA-256");
+            "The extracted Bolivar file at " + target + " does not match its SHA-256");
       }
     } catch (IOException error) {
       // Another process may have won the race, or holds the file open (Windows).
@@ -232,8 +276,27 @@ public final class NativeLoader {
     }
   }
 
-  /** The jar's version, from {@code bolivar-version.properties}. */
+  static String sha256(Path file) throws IOException {
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      byte[] buffer = new byte[64 * 1024];
+      try (InputStream in = new DigestInputStream(Files.newInputStream(file), digest)) {
+        while (in.read(buffer) != -1) {
+          // digest updated by DigestInputStream
+        }
+      }
+      return HexFormat.of().formatHex(digest.digest());
+    } catch (NoSuchAlgorithmException error) {
+      throw new IllegalStateException(error);
+    }
+  }
+
+  /** The jar's version, from {@code bolivar-version.properties}, cached after first read. */
   public static String jarVersion() {
+    String cached = cachedJarVersion;
+    if (cached != null) {
+      return cached;
+    }
     var properties = new Properties();
     try (InputStream stream = NativeLoader.class.getResourceAsStream(VERSION_RESOURCE)) {
       if (stream == null) {
@@ -247,6 +310,7 @@ public final class NativeLoader {
     if (version == null || version.isBlank()) {
       throw new IllegalStateException("Missing Bolivar JVM version");
     }
+    cachedJarVersion = version;
     return version;
   }
 

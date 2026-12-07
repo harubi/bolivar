@@ -18,10 +18,16 @@ final class Events {
     void end(String kind, long elements);
   }
 
+  /** A Typst compilation in progress. */
+  interface CompileSpan {
+    void end(String source, long pages, long pdfBytes);
+  }
+
   private static final boolean JFR = ModuleLayer.boot().findModule("jdk.jfr").isPresent();
 
   private static final OpenSpan NO_OPEN = (source, bytes) -> {};
   private static final BatchSpan NO_BATCH = (kind, elements) -> {};
+  private static final CompileSpan NO_COMPILE = (source, pages, pdfBytes) -> {};
 
   static OpenSpan open() {
     return JFR ? JfrEvents.open() : NO_OPEN;
@@ -29,5 +35,9 @@ final class Events {
 
   static BatchSpan batch() {
     return JFR ? JfrEvents.batch() : NO_BATCH;
+  }
+
+  static CompileSpan compile() {
+    return JFR ? JfrEvents.compile() : NO_COMPILE;
   }
 }

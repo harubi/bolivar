@@ -60,6 +60,40 @@ public abstract sealed class TextPage permits LayoutPage, RawPage {
     return new IndexedList<>(0, layer.glyphCount(), layer::glyph);
   }
 
+  // ---- direct indexed glyph accessors (no Glyph wrapper allocation) -----------------------
+
+  public final double glyphX0(int index) {
+    return layer.x0[index];
+  }
+
+  public final double glyphY0(int index) {
+    return layer.y0[index];
+  }
+
+  public final double glyphX1(int index) {
+    return layer.x1[index];
+  }
+
+  public final double glyphY1(int index) {
+    return layer.y1[index];
+  }
+
+  public final double glyphSize(int index) {
+    return layer.size[index];
+  }
+
+  public final boolean glyphUpright(int index) {
+    return layer.upright[index] != 0;
+  }
+
+  public final String glyphFontName(int index) {
+    return layer.strings[layer.font[index]];
+  }
+
+  public final String glyphText(int index) {
+    return layer.strings[layer.glyphText[index]];
+  }
+
   /** The text boxes, copied into records that do not keep the page alive. */
   public final List<LayoutTextBox> toRecords() {
     LayoutTextBox[] boxes = new LayoutTextBox[layer.boxCount()];

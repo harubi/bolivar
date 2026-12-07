@@ -51,5 +51,7 @@ class NativeContractTest {
     assertEquals(13, PdfException.of(13, "x", null).code());
     assertTrue(PdfException.of(13, "x", null) instanceof PdfException.Unsupported);
     assertTrue(PdfException.of(12, "x", null) instanceof PdfException.NativeError);
+    assertEquals(14, PdfException.of(14, "x", null).code());
+    assertTrue(PdfException.of(14, "x", null) instanceof PdfException.CompileError);
   }
 }
