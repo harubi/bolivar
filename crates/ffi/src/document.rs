@@ -10,7 +10,7 @@ use bolivar_core::table::TableSettings;
 
 use crate::abi::{
     Code, ErrorOut, FfiError, FfiResult, free_handle, guard, handle_mut, handle_ref, require_out,
-    slice, take_handle, write_handle, write_out,
+    slice, take_handle, validate_path, write_handle, write_out,
 };
 use crate::batch::{Batch, Builder, Built, text};
 use crate::metadata::{metadata_built, metadata_from_document};
@@ -21,13 +21,6 @@ use crate::pages::raw_built;
 pub struct Document {
     pub(crate) doc: Arc<PDFDocument>,
     pub(crate) extract: ExtractOptions,
-}
-
-fn validate_path(path: &str) -> FfiResult<()> {
-    if path.trim().is_empty() || path.contains('\0') || path.contains("://") {
-        return Err(FfiError::new(Code::InvalidPath, "path is invalid"));
-    }
-    Ok(())
 }
 
 impl Document {
