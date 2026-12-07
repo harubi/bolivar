@@ -7,10 +7,11 @@ repository.workspace = true
 authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
-description = "PDF text extraction CLI tools"
+description = "PDF toolkit CLI: read, extract, inspect, and create PDFs with Typst"
 
 [dependencies]
 bolivar-core.workspace = true
+bolivar-typst = { workspace = true, optional = true }
 clap.workspace = true
 hotpath.workspace = true
 serde_json.workspace = true
@@ -18,9 +19,14 @@ serde.workspace = true
 memmap2.workspace = true
 
 [features]
-default = []
+default = ["typst"]
+typst = ["dep:bolivar-typst"]
 hotpath = ["hotpath/hotpath", "bolivar-core/hotpath"]
 hotpath-alloc = ["hotpath/hotpath-alloc", "bolivar-core/hotpath-alloc"]
+
+[[bin]]
+name = "bolivar"
+path = "src/bolivar.rs"
 
 [[bin]]
 name = "pdf2txt"
