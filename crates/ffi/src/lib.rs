@@ -13,6 +13,7 @@ pub mod abi;
 #[cfg(feature = "count-alloc")]
 pub mod alloc_count;
 pub mod batch;
+pub mod create;
 pub mod cursor;
 pub mod document;
 mod metadata;
@@ -23,10 +24,11 @@ use std::sync::OnceLock;
 
 use abi::{Code, ErrorOut, FfiError, guard, write_out};
 use batch::{BatchHeader, ColumnDesc};
+use create::NamedBlob;
 use options::{CursorOptions, Options, TableOptions};
 
 /// Bumped whenever a function, struct, column or code changes meaning.
-pub const ABI_VERSION: u32 = 3;
+pub const ABI_VERSION: u32 = 5;
 
 /// The ABI version this library speaks.
 #[unsafe(no_mangle)]
@@ -178,6 +180,21 @@ const DESCRIPTIONS: &[(&str, Describe)] = &[
                 .map(|&(name, code)| (name, code as i32)),
         )
     }),
+    ("NamedBlob", || {
+        layout!(NamedBlob {
+            name,
+            name_len,
+            data,
+            data_len,
+        })
+    }),
+    ("CompileKind", || {
+        named(
+            create::COMPILE_KINDS
+                .iter()
+                .map(|&(name, code)| (name, code as i32)),
+        )
+    }),
 ];
 
 static DESCRIBED: OnceLock<Vec<String>> = OnceLock::new();
@@ -186,7 +203,7 @@ static DESCRIBED: OnceLock<Vec<String>> = OnceLock::new();
 /// lines: struct layouts (`size:N`, `field:name:offset:size`) and named
 /// values (`value:NAME:N`). `name` is one of `Options`, `TableOptions`,
 /// `CursorOptions`, `ErrorOut`, `BatchHeader`, `ColumnDesc`, `OptionBits`,
-/// `TableOptionBits`, `CursorOptionBits`, `TableStrategy`, `Status`.
+/// `TableOptionBits`, `CursorOptionBits`, `TableStrategy`, `Status`, `NamedBlob`.
 ///
 /// # Safety
 /// `name` must cover `name_len` bytes; the out-pointers must be writable;
