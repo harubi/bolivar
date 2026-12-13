@@ -375,6 +375,16 @@ jobs:
           name: native-${{ matrix.classifier }}
           path: target/${{ matrix.target }}/release/libbolivar.so
           retention-days: 3
+      - name: Stage Typst fonts
+        if: matrix.classifier == 'linux-x86-64'
+        run: ./scripts/stage-typst-fonts.sh
+      - name: Upload Typst fonts
+        if: matrix.classifier == 'linux-x86-64'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: typst-fonts
+          path: crates/ffi/jvm/fonts
+          retention-days: 3
 
   # The three publish jobs must keep identical `needs:` lists. v1.9.0 reached
   # crates.io and Maven but not PyPI because publish-maven was gated only on
@@ -473,6 +483,13 @@ jobs:
           for classifier in linux-x86-64 linux-aarch64 macos-x86-64 macos-aarch64 windows-x86-64; do
             [ -d "$classifier" ] || { echo "Missing $classifier"; exit 1; }
           done
+      - name: Download Typst fonts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: typst-fonts
+          path: crates/ffi/jvm/fonts
+      - name: Verify Typst fonts present
+        run: '[ -s crates/ffi/jvm/fonts/manifest.txt ] || { echo "Missing bundled Typst fonts"; exit 1; }'
       - name: Verify JVM package
         run: ./gradlew check
         working-directory: crates/ffi/jvm

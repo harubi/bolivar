@@ -50,6 +50,15 @@ final class NativeStructs {
   private static final long T_PRESENT = offset(TABLE_OPTIONS, "present");
   private static final long T_VERTICAL = offset(TABLE_OPTIONS, "vertical_strategy");
   private static final long T_HORIZONTAL = offset(TABLE_OPTIONS, "horizontal_strategy");
+  private static final long T_SNAP = offset(TABLE_OPTIONS, "snap");
+  private static final long T_SNAP_X = offset(TABLE_OPTIONS, "snap_x");
+  private static final long T_SNAP_Y = offset(TABLE_OPTIONS, "snap_y");
+  private static final long T_JOIN = offset(TABLE_OPTIONS, "join");
+  private static final long T_JOIN_X = offset(TABLE_OPTIONS, "join_x");
+  private static final long T_JOIN_Y = offset(TABLE_OPTIONS, "join_y");
+  private static final long T_INTERSECTION = offset(TABLE_OPTIONS, "intersection");
+  private static final long T_INTERSECTION_X = offset(TABLE_OPTIONS, "intersection_x");
+  private static final long T_INTERSECTION_Y = offset(TABLE_OPTIONS, "intersection_y");
   private static final long T_CROP = offset(TABLE_OPTIONS, "crop");
   private static final long T_FIRST_PAGE_CROP = offset(TABLE_OPTIONS, "first_page_crop");
   private static final long T_VERTICAL_LINES = offset(TABLE_OPTIONS, "explicit_vertical");
@@ -178,20 +187,27 @@ final class NativeStructs {
       s.set(JAVA_INT, T_HORIZONTAL, horizontal.ordinal());
       present |= TableOptionBit.HORIZONTAL_STRATEGY.mask();
     }
-    present |= tolerance(s, "snap", options.snapTolerance(), TableOptionBit.SNAP);
-    present |= tolerance(s, "snap_x", options.snapXTolerance(), TableOptionBit.SNAP_X);
-    present |= tolerance(s, "snap_y", options.snapYTolerance(), TableOptionBit.SNAP_Y);
-    present |= tolerance(s, "join", options.joinTolerance(), TableOptionBit.JOIN);
-    present |= tolerance(s, "join_x", options.joinXTolerance(), TableOptionBit.JOIN_X);
-    present |= tolerance(s, "join_y", options.joinYTolerance(), TableOptionBit.JOIN_Y);
+    present |= setDouble(s, T_SNAP, options.snapTolerance(), TableOptionBit.SNAP.mask());
+    present |= setDouble(s, T_SNAP_X, options.snapXTolerance(), TableOptionBit.SNAP_X.mask());
+    present |= setDouble(s, T_SNAP_Y, options.snapYTolerance(), TableOptionBit.SNAP_Y.mask());
+    present |= setDouble(s, T_JOIN, options.joinTolerance(), TableOptionBit.JOIN.mask());
+    present |= setDouble(s, T_JOIN_X, options.joinXTolerance(), TableOptionBit.JOIN_X.mask());
+    present |= setDouble(s, T_JOIN_Y, options.joinYTolerance(), TableOptionBit.JOIN_Y.mask());
     present |=
-        tolerance(s, "intersection", options.intersectionTolerance(), TableOptionBit.INTERSECTION);
+        setDouble(
+            s, T_INTERSECTION, options.intersectionTolerance(), TableOptionBit.INTERSECTION.mask());
     present |=
-        tolerance(
-            s, "intersection_x", options.intersectionXTolerance(), TableOptionBit.INTERSECTION_X);
+        setDouble(
+            s,
+            T_INTERSECTION_X,
+            options.intersectionXTolerance(),
+            TableOptionBit.INTERSECTION_X.mask());
     present |=
-        tolerance(
-            s, "intersection_y", options.intersectionYTolerance(), TableOptionBit.INTERSECTION_Y);
+        setDouble(
+            s,
+            T_INTERSECTION_Y,
+            options.intersectionYTolerance(),
+            TableOptionBit.INTERSECTION_Y.mask());
     present |=
         setArray(
             s,
@@ -240,12 +256,6 @@ final class NativeStructs {
     s.set(JAVA_INT, C_STRUCT_SIZE, (int) CURSOR_OPTIONS.byteSize());
     s.set(JAVA_INT, C_PRESENT, present);
     return s;
-  }
-
-  /** A tolerance, by its field's name in the native struct. */
-  private static int tolerance(
-      MemorySegment s, String field, @Nullable Double value, TableOptionBit bit) {
-    return setDouble(s, offset(TABLE_OPTIONS, field), value, bit.mask());
   }
 
   private static int crop(

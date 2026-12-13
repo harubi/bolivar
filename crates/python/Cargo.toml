@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 bolivar-core.workspace = true
+bolivar-typst.workspace = true
 bytes.workspace = true
 flate2.workspace = true
 pyo3.workspace = true

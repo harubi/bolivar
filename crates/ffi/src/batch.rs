@@ -311,6 +311,19 @@ schema!(metadata, 7,
 
 schema!(text, 8, columns: [Utf8: U8]);
 
+schema!(compile, 9,
+ints: [PageCount],
+columns: [
+    Pdf: U8,
+    DiagSeverity: I32,
+    DiagMessage: I32,
+    DiagFile: I32,
+    DiagLine: I32,
+    DiagColumn: I32,
+    DiagHintRange: I32,
+    DiagHints: I32,
+]);
+
 /// Every kind.
 pub const KINDS: &[&Kind] = &[
     &layout::SCHEMA,
@@ -321,6 +334,7 @@ pub const KINDS: &[&Kind] = &[
     &table_rows::SCHEMA,
     &metadata::SCHEMA,
     &text::SCHEMA,
+    &compile::SCHEMA,
 ];
 
 /// The absent range.
@@ -440,6 +454,12 @@ impl Builder {
     /// The current end of the text, as a range bound.
     pub fn text_pos(&self) -> FfiResult<i32> {
         to_i32(self.text.len(), "text")
+    }
+
+    /// Borrow a previously written UTF-16 slice from the contiguous text buffer.
+    pub(crate) fn text_slice(&self, start: i32, end: i32) -> &[u16] {
+        debug_assert!(start >= 0 && end >= start);
+        &self.text[start as usize..end as usize]
     }
 
     /// Append to the text and return its range.

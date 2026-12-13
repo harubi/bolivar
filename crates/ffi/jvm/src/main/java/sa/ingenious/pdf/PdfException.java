@@ -1,6 +1,8 @@
 package sa.ingenious.pdf;
 
 import java.io.Serial;
+import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import sa.ingenious.pdf.internal.Contract.Status;
 
@@ -21,7 +23,8 @@ public abstract sealed class PdfException extends RuntimeException
         PdfException.Cancelled,
         PdfException.RuntimeError,
         PdfException.Unsupported,
-        PdfException.NativeError {
+        PdfException.NativeError,
+        PdfException.CompileError {
   @Serial private static final long serialVersionUID = 1L;
 
   private final int code;
@@ -33,7 +36,7 @@ public abstract sealed class PdfException extends RuntimeException
     this.field = field;
   }
 
-  /** The native status code: 1 to 13, as {@code crates/ffi/src/abi.rs} defines them. */
+  /** The native status code: 1 to 14, as {@code crates/ffi/src/abi.rs} defines them. */
   public int code() {
     return code;
   }
@@ -66,6 +69,7 @@ public abstract sealed class PdfException extends RuntimeException
       case CANCELLED -> new Cancelled(text);
       case RUNTIME_ERROR -> new RuntimeError(text);
       case UNSUPPORTED -> new Unsupported(text);
+      case COMPILE_ERROR -> new CompileError(text, List.of());
       case PANICKED -> new NativeError(code, text, null);
     };
   }
@@ -178,6 +182,26 @@ public abstract sealed class PdfException extends RuntimeException
 
     public NativeError(int code, String message, @Nullable Throwable cause) {
       super(code, message, null, cause);
+    }
+  }
+
+  /**
+   * Typst compilation failed (code 14). {@link #diagnostics()} carries the structured Typst error
+   * and warning diagnostics with file, line, column, and hints when available.
+   */
+  public static final class CompileError extends PdfException {
+    @Serial private static final long serialVersionUID = 1L;
+
+    private final transient @Nullable List<Diagnostic> diagnostics;
+
+    public CompileError(String message, List<Diagnostic> diagnostics) {
+      super(Status.COMPILE_ERROR.code(), message, null, null);
+      this.diagnostics = List.copyOf(Objects.requireNonNull(diagnostics, "diagnostics"));
+    }
+
+    /** Structured diagnostics reported by the Typst compiler. */
+    public List<Diagnostic> diagnostics() {
+      return diagnostics == null ? List.of() : diagnostics;
     }
   }
 }

@@ -16,6 +16,15 @@ from bolivar._export_manifest import TOP_LEVEL_EXPORTS
 
 if TYPE_CHECKING:
     from bolivar._bolivar import (
+        CompileError as CompileError,
+    )
+    from bolivar._bolivar import (
+        CompileResult as CompileResult,
+    )
+    from bolivar._bolivar import (
+        Diagnostic as Diagnostic,
+    )
+    from bolivar._bolivar import (
         LAParams as LAParams,
     )
     from bolivar._bolivar import (
@@ -31,7 +40,25 @@ if TYPE_CHECKING:
         PDFPage as PDFPage,
     )
     from bolivar._bolivar import (
+        TypstCompiler as TypstCompiler,
+    )
+    from bolivar._bolivar import (
         __version__ as __version__,
+    )
+    from bolivar._bolivar import (
+        compile_html as compile_html,
+    )
+    from bolivar._bolivar import (
+        compile_markdown as compile_markdown,
+    )
+    from bolivar._bolivar import (
+        compile_typst as compile_typst,
+    )
+    from bolivar._bolivar import (
+        compile_typst_async as compile_typst_async,
+    )
+    from bolivar._bolivar import (
+        compile_typst_file as compile_typst_file,
     )
     from bolivar._bolivar import (
         extract_pages as extract_pages,

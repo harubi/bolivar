@@ -1,15 +1,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
-VERSION="$1"
+VERSION="${1:?usage: $0 <version>}"
 
-# All crates inherit via version.workspace = true
-sed -i "s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml
+# Portable across GNU and BSD/macOS. Updates [workspace.package] version and
+# workspace internal path dependencies (bolivar-core, bolivar-icu, bolivar-typst).
+python3 - "$VERSION" <<'PY'
+import pathlib, re, sys
 
-# bolivar-core workspace dep (path + version)
-sed -i "s/\(bolivar-core = { path = \"crates\/core\", version = \)\".*\"/\1\"$VERSION\"/" Cargo.toml
+version = sys.argv[1]
+path = pathlib.Path("Cargo.toml")
+text = path.read_text(encoding="utf-8")
 
-# bolivar-icu workspace dep (path + version)
-sed -i "s/\(bolivar-icu = { path = \"crates\/icu\", version = \)\".*\"/\1\"$VERSION\"/" Cargo.toml
+text, n0 = re.subn(r'(?m)^version = "[^"]*"$', f'version = "{version}"', text, count=1)
+assert n0 == 1, "failed to update workspace version in Cargo.toml"
+
+for crate, subdir in [
+    ("bolivar-core", "crates/core"),
+    ("bolivar-icu", "crates/icu"),
+    ("bolivar-typst", "crates/typst"),
+]:
+    pattern = rf'({re.escape(crate)} = \{{ path = "{re.escape(subdir)}", version = )"[^"]*"'
+    text, n = re.subn(pattern, rf'\g<1>"{version}"', text, count=1)
+    assert n == 1, f"failed to update {crate} version in Cargo.toml"
+
+path.write_text(text, encoding="utf-8")
+PY
 
 # Regenerate Cargo.lock. Not `cargo check`: that runs build scripts, which
 # made this job compile ICU from source on every release.

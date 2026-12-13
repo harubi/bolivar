@@ -16,28 +16,46 @@ import org.openjdk.jmh.annotations.Warmup;
 import org.openjdk.jmh.infra.Blackhole;
 
 /**
- * The binding's cost on the committed 50-page fixture: plain text, layout pages and raw pages from
- * one open document. Run with {@code ./gradlew jmh}; add {@code -prof gc} through {@code
- * jmh.profilers} for allocation rates.
+ * The binding's cost on the committed 50-page fixture (read) and Typst compilation (write). Run
+ * with {@code ./gradlew jmh}; add {@code -prof gc} through {@code jmh.profilers} for allocation
+ * rates.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 @Warmup(iterations = 3, time = 2)
 @Measurement(iterations = 5, time = 2)
-@Fork(1)
+@Fork(2)
 public class BindingBenchmark {
+  private Path fixturePath;
   private Document document;
+  private Compiler compiler;
+  private Source typstSource;
 
   @Setup
   public void open() {
     String repo = System.getProperty("bolivar.test.repo", "../../..");
-    document = Document.open(Path.of(repo, "crates/core/tests/fixtures/nonfree/i1040nr.pdf"));
+    fixturePath = Path.of(repo, "crates/core/tests/fixtures/nonfree/i1040nr.pdf");
+    document = Document.open(fixturePath);
+    compiler = Compiler.create();
+    typstSource = Source.typst("= Benchmark Report\n\nCompiled by Bolivar Typst.\n");
   }
 
   @TearDown
   public void close() {
-    document.close();
+    if (document != null) {
+      document.close();
+    }
+    if (compiler != null) {
+      compiler.close();
+    }
+  }
+
+  @Benchmark
+  public String coldOpenAndText() {
+    try (var doc = Document.open(fixturePath)) {
+      return doc.text();
+    }
   }
 
   @Benchmark
@@ -56,8 +74,10 @@ public class BindingBenchmark {
   public void layoutGlyphs(Blackhole sink) {
     try (var pages = document.pages()) {
       while (pages.hasNext()) {
-        for (Glyph glyph : pages.next().glyphs()) {
-          sink.consume(glyph.x0());
+        TextPage page = pages.next();
+        int n = page.glyphCount();
+        for (int i = 0; i < n; i++) {
+          sink.consume(page.glyphX0(i));
         }
       }
     }
@@ -68,5 +88,17 @@ public class BindingBenchmark {
     try (var pages = document.rawPages()) {
       pages.forEachRemaining(sink::consume);
     }
+  }
+
+  @Benchmark
+  public void tables(Blackhole sink) {
+    try (var tables = document.tables()) {
+      tables.forEachRemaining(sink::consume);
+    }
+  }
+
+  @Benchmark
+  public CompileResult typstCompile() {
+    return compiler.compile(typstSource);
   }
 }

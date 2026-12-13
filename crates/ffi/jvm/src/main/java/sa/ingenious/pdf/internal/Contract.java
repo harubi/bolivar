@@ -111,6 +111,14 @@ public final class Contract {
           JAVA_INT.withName("elem"),
           paddingLayout(4));
 
+  /** {@code create::NamedBlob}. */
+  public static final StructLayout NAMED_BLOB =
+      structLayout(
+          ADDRESS.withName("name"),
+          JAVA_LONG.withName("name_len"),
+          ADDRESS.withName("data"),
+          JAVA_LONG.withName("data_len"));
+
   /** The byte offset of a named field. */
   public static long offset(StructLayout layout, String name) {
     return layout.byteOffset(MemoryLayout.PathElement.groupElement(name));
@@ -189,7 +197,8 @@ public final class Contract {
     CANCELLED,
     RUNTIME_ERROR,
     PANICKED,
-    UNSUPPORTED;
+    UNSUPPORTED,
+    COMPILE_ERROR;
 
     /** This status's native code. */
     public int code() {
@@ -201,6 +210,19 @@ public final class Contract {
     /** The status with this native code, or null for success or an unknown code. */
     public static @Nullable Status of(int code) {
       return code >= 1 && code <= BY_CODE.length ? BY_CODE[code - 1] : null;
+    }
+  }
+
+  /** Native compile source kinds, as {@code create::COMPILE_KINDS}. */
+  public enum CompileKind {
+    TYPST,
+    TYPST_FILE,
+    MARKDOWN,
+    HTML;
+
+    /** This kind's native code (1 to 4). */
+    public int code() {
+      return ordinal() + 1;
     }
   }
 
@@ -240,7 +262,9 @@ public final class Contract {
         Map.entry("TableOptionBits", values(TableOptionBit.values(), TableOptionBit::mask)),
         Map.entry("CursorOptionBits", values(CursorOptionBit.values(), CursorOptionBit::mask)),
         Map.entry("TableStrategy", values(TableStrategy.values(), Enum::ordinal)),
-        Map.entry("Status", values(Status.values(), Status::code)));
+        Map.entry("Status", values(Status.values(), Status::code)),
+        Map.entry("NamedBlob", describe(NAMED_BLOB)),
+        Map.entry("CompileKind", values(CompileKind.values(), CompileKind::code)));
   }
 
   /**

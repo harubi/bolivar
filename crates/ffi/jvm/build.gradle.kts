@@ -47,10 +47,16 @@ dependencyLocking {
 
 sourceSets {
     named("main") {
-        resources.srcDir("src/main/clojure")
+        resources {
+            srcDir("src/main/clojure")
+            exclude("**/.clj-kondo/**", "**/.lsp/**")
+        }
     }
     named("test") {
-        resources.srcDir("src/test/clojure")
+        resources {
+            srcDir("src/test/clojure")
+            exclude("**/.clj-kondo/**", "**/.lsp/**")
+        }
     }
 }
 
@@ -144,6 +150,9 @@ val stageNatives =
         output = layout.buildDirectory.dir("native-libs/natives")
     }
 
+val bundledFontsDir = layout.projectDirectory.dir("fonts")
+val thirdPartyLicenses = file("../../typst/THIRD_PARTY_LICENSES")
+
 tasks.named<Jar>("jar") {
     manifest {
         attributes(
@@ -154,6 +163,12 @@ tasks.named<Jar>("jar") {
     }
     from(stageNatives) {
         into("natives")
+    }
+    from(bundledFontsDir) {
+        into("fonts")
+    }
+    from(thirdPartyLicenses) {
+        into("META-INF")
     }
 }
 
@@ -168,8 +183,13 @@ tasks.processResources {
     }
 }
 
-// Tests load the native library from the staged natives through the real loader.
-val nativeRoot = files(layout.buildDirectory.dir("native-libs")).builtBy(stageNatives)
+// Tests load the native library from the staged natives through the real loader, and bundled fonts once.
+val stageFonts =
+    tasks.register<Copy>("stageFonts") {
+        from(bundledFontsDir)
+        into(layout.buildDirectory.dir("bundled-fonts/fonts"))
+    }
+val nativeRoot = files(layout.buildDirectory.dir("native-libs"), layout.buildDirectory.dir("bundled-fonts")).builtBy(stageNatives, stageFonts)
 
 tasks.test {
     useJUnitPlatform {
@@ -211,7 +231,10 @@ jmh {
     jvmArgsAppend = listOf("--enable-native-access=ALL-UNNAMED", "-Dbolivar.test.repo=$repoRoot")
 }
 
-tasks.named<Jar>("jmhJar") { from(stageNatives) { into("natives") } }
+tasks.named<Jar>("jmhJar") {
+    from(stageNatives) { into("natives") }
+    from(bundledFontsDir) { into("fonts") }
+}
 
 tasks.named("check") {
     dependsOn("clojureTest", "jmhClasses")

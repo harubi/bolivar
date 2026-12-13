@@ -17,4 +17,9 @@ count-alloc = []
 
 [dependencies]
 bolivar-core.workspace = true
+bolivar-typst = { workspace = true, default-features = false, features = ["system-fonts", "markdown", "html"] }
 rustc-hash.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+typst-assets = { version = "0.15", features = ["fonts"] }

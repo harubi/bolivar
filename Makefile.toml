@@ -95,6 +95,7 @@ case "$(uname -s)-$(uname -m)" in
 esac
 mkdir -p "crates/ffi/jvm/natives/$classifier"
 cp "target/release/$lib" "crates/ffi/jvm/natives/$classifier/"
+./scripts/stage-typst-fonts.sh
 cd crates/ffi/jvm
 ./gradlew check
 '''

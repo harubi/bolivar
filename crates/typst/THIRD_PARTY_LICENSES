@@ -1,0 +1,23 @@
+Third-Party Licenses for bolivar-typst
+======================================
+
+This component embeds or links the following third-party works:
+
+1. Typst (`typst`, `typst-pdf`, `typst-kit`, `typst-assets`)
+   Copyright (c) Typst GmbH and contributors
+   Licensed under the Apache License, Version 2.0
+   https://www.apache.org/licenses/LICENSE-2.0
+
+2. Libertinus Serif Fonts (bundled via `typst-assets`)
+   Copyright (c) The Libertinus Project Authors
+   Licensed under the SIL Open Font License, Version 1.1 (OFL-1.1)
+   https://scripts.sil.org/OFL
+
+3. New Computer Modern & New Computer Modern Math Fonts (bundled via `typst-assets`)
+   Copyright (c) Antonis Tsolomitis
+   Licensed under the GUST Font License / SIL OFL 1.1
+
+4. DejaVu Sans Mono Fonts (bundled via `typst-assets`)
+   Copyright (c) Bitstream, Inc. and DejaVu fonts team
+   Licensed under the Bitstream Vera / DejaVu Fonts License
+   https://dejavu-fonts.github.io/License.html

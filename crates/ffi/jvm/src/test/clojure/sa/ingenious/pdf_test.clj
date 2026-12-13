@@ -4,7 +4,10 @@
             [clojure.test :refer [deftest is testing]]
             [sa.ingenious.corpus :as corpus]
             [sa.ingenious.pdf :as pdf])
-  (:import [java.lang.ref WeakReference]
+  (:import [clojure.lang ArityException]
+           [java.lang.foreign MemorySegment]
+           [java.lang.ref WeakReference]
+           [java.util ArrayList LinkedList]
            [sa.ingenious.pdf.internal Native]))
 
 (def simple (str corpus/repo "/crates/core/tests/fixtures/simple1.pdf"))
@@ -170,7 +173,66 @@
       (is (= (peek plain) (first (rseq chars))))
       (is (= (pop plain) (pop chars)))
       (is (= (assoc plain 0 :z) (assoc chars 0 :z)))
-      (is (= (hash plain) (hash chars))))))
+      (is (= (hash plain) (hash chars)))
+      (is (= (.hashCode ^Object plain) (.hashCode ^Object chars)))
+      (is (= 3 (reduce-kv (fn [acc i _] (if (= i 2) (reduced (inc i)) acc)) 0 chars)))
+      (is (= (reduce-kv (fn [acc i c] (conj acc [i (:text c)])) [] (subvec plain 0 5))
+             (reduce-kv (fn [acc i c] (conj acc [i (:text c)])) [] (subvec chars 0 5))))
+      (is (zero? (compare chars chars)))
+      (is (neg? (compare (subvec chars 0 2) chars)))
+      (is (pos? (compare chars (subvec plain 0 2))))
+      ;; Object.equals symmetry with java.util.List, LinkedList equiv, and BigInt index safety
+      (let [al (ArrayList. ^java.util.Collection plain)
+            ll (LinkedList. ^java.util.Collection (subvec plain 0 5))]
+        (is (= chars al))
+        (is (= (subvec chars 0 5) ll))
+        (is (false? (.equals ^Object chars al)))
+        (is (false? (.equals ^Object al chars))))
+      (is (not (contains? chars 18446744073709551616N)))
+      (is (nil? (get chars 18446744073709551616N)))
+      (is (thrown? ArityException (apply (first chars) [:a :b :c])))
+      (is (thrown? ArityException (apply chars [0 1])))
+      (is (= {:m 1} (meta (empty (with-meta chars {:m 1})))))
+      (is (= {:m 1} (meta (empty (with-meta (first chars) {:m 1})))))
+      (binding [*print-length* 2]
+        (let [s (pr-str chars)]
+          (is (str/includes? s "..."))
+          (is (< (count s) 1000))))
+      (binding [*print-level* 0]
+        (is (= "#" (pr-str chars)))
+        (is (= "#" (pr-str (first chars)))))
+      (binding [*print-meta* true]
+        (is (str/starts-with? (pr-str (with-meta (first chars) {:tag :x})) "^{:tag :x} ")))
+      (binding [*print-length* -1]
+        (is (= "[]" (pr-str (subvec chars 0 0))))))))
+
+(defrecord SampleRec [text])
+
+(deftest view-defrecord-equality-symmetry-and-columns-laziness
+  (with-open [d (pdf/open nics)]
+    (let [raw-page (first (into [] (pdf/raw-pages d)))
+          ch       (first (:chars raw-page))
+          rec      (->SampleRec (:text ch))]
+      (is (not= ch rec))
+      (is (not= rec ch))
+      (let [cols (pdf/columns raw-page)]
+        (is (pdf/view? cols))
+        (is (= (count (:chars raw-page)) (alength ^doubles (:x0 cols))))
+        (is (= (* 6 (count (:chars raw-page))) (alength ^doubles (:matrix cols))))
+        ;; Columns view caches each cloned array lazily so hash and equality are stable
+        (is (identical? (:x0 cols) (:x0 cols)))
+        (is (= (hash cols) (hash cols)))
+        (is (= cols (pdf/realize cols)))
+        (is (= (pdf/realize cols) cols))
+        ;; A second (pdf/columns raw-page) call still gets an independent fresh array
+        (is (not (identical? (:x0 cols) (:x0 (pdf/columns raw-page))))))))
+  (testing "open accepts MemorySegment and non-doc args throw ex-info"
+    (let [bytes (java.nio.file.Files/readAllBytes (java.nio.file.Path/of simple (make-array String 0)))
+          seg   (MemorySegment/ofArray bytes)]
+      (is (= (pdf/extract-text simple) (pdf/extract-text seg))))
+    (let [ex (is (thrown? clojure.lang.ExceptionInfo (pdf/text nil)))]
+      (is (= :invalid-argument (::pdf/error (ex-data ex))))
+      (is (= :doc (::pdf/key (ex-data ex)))))))
 
 (defn- realise-first-char
   "A weak reference to a page and a realised copy of its first character."
