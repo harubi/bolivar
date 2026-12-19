@@ -176,8 +176,8 @@ fn extract_bytes(py: Python<'_>, obj: &Bound<'_, PyAny>, label: &str) -> PyResul
         return Ok(b.as_bytes().to_vec());
     }
     if let Ok(ba) = obj.cast::<PyByteArray>() {
-        // SAFETY: We hold the GIL and immediately copy out of the bytearray without running Python code.
-        return Ok(unsafe { ba.as_bytes() }.to_vec());
+        // PyO3 holds the bytearray critical section on free-threaded Python.
+        return Ok(ba.to_vec());
     }
     let buf = PyBuffer::<u8>::get(obj)
         .map_err(|_| PyTypeError::new_err(format!("{label} must be a bytes-like object")))?;
