@@ -33,3 +33,4 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 bolivar-core.workspace = true
+typst-assets = { version = "0.15", features = ["fonts"] }

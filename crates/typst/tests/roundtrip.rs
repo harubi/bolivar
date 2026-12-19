@@ -1,19 +1,19 @@
 //! Integration and round-trip tests for `bolivar-typst` + `bolivar-core`.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use bolivar_core::document::PDFDocument;
 use bolivar_core::extract::{ExtractOptions, extract_tables_stream_from_doc, extract_text};
 #[cfg(feature = "markdown")]
 use bolivar_typst::compile_markdown;
+#[cfg(feature = "html")]
+use bolivar_typst::html_to_typst;
 use bolivar_typst::{
     CompileOptions, Compiler, FallbackFonts, FontCollection, FontOptions, PdfStandard, TypstError,
-    compile_file, compile_source,
+    compile_source,
 };
 #[cfg(any(feature = "markdown", feature = "html"))]
 use bolivar_typst::{DocumentStyle, PaperSize};
-#[cfg(feature = "html")]
-use bolivar_typst::{compile_html, html_to_typst};
 
 #[test]
 fn roundtrip_typst_source_and_inputs() {
@@ -29,7 +29,9 @@ fn roundtrip_typst_source_and_inputs() {
 Prepared for #sys.inputs.quarter.
 "#;
 
-    let out = compile_source(source, &opts).expect("compile typst");
+    let out = test_compiler()
+        .compile_source(source, &opts)
+        .expect("compile typst");
     assert!(out.pdf.starts_with(b"%PDF-"));
     assert_eq!(out.page_count, 1);
 
@@ -56,7 +58,9 @@ fn roundtrip_virtual_json_and_module_files() {
 #for item in d.items [ - #item \ ]
 "#;
 
-    let out = compile_source(source, &opts).expect("compile with virtual files");
+    let out = test_compiler()
+        .compile_source(source, &opts)
+        .expect("compile with virtual files");
     let text = extract_text(&out.pdf, None).expect("extract text");
     assert!(text.contains("Acme Corp"), "got: {text}");
     assert!(text.contains("Alpha"), "got: {text}");
@@ -89,7 +93,9 @@ Second page content.
     let opts = CompileOptions::default()
         .with_json_file("data.json", &data)
         .expect("attach json");
-    let out = compile_source(template, &opts).expect("compile data-driven invoice");
+    let out = test_compiler()
+        .compile_source(template, &opts)
+        .expect("compile data-driven invoice");
     assert_eq!(out.page_count, 2);
 
     let text = extract_text(&out.pdf, None).expect("extract text");
@@ -114,14 +120,15 @@ Second page content.
     assert!(flat_cells.contains("$50"), "table cells: {flat_cells}");
 
     // 8 concurrent threads sharing one Compiler (exercises gated comemo eviction + cached FileIds)
-    let compiler = Arc::new(embedded_only());
+    let compiler = test_compiler();
     let handles: Vec<_> = (0..8)
         .map(|tid| {
-            let c = Arc::clone(&compiler);
             std::thread::spawn(move || {
                 for i in 0..10 {
                     let src = format!("= Thread {tid} Doc {i}\nBody text.");
-                    let compiled = c.compile_source(&src, &CompileOptions::default()).unwrap();
+                    let compiled = compiler
+                        .compile_source(&src, &CompileOptions::default())
+                        .unwrap();
                     assert_eq!(compiled.page_count, 1);
                 }
             })
@@ -156,7 +163,9 @@ let x = "```not broken```";
     let style = DocumentStyle::default()
         .with_title("Release Notes")
         .with_paper(PaperSize::letter());
-    let out = compile_markdown(md, &style, &CompileOptions::default()).expect("compile md");
+    let out = test_compiler()
+        .compile_markdown(md, &style, &CompileOptions::default())
+        .expect("compile md");
     assert_eq!(out.page_count, 1);
 
     let text = extract_text(&out.pdf, None).expect("extract text");
@@ -190,7 +199,8 @@ fn roundtrip_semantic_html_with_colspan_and_styles() {
 </html>
 "#;
 
-    let out = compile_html(html, &DocumentStyle::default(), &CompileOptions::default())
+    let out = test_compiler()
+        .compile_html(html, &DocumentStyle::default(), &CompileOptions::default())
         .expect("compile html");
     assert_eq!(out.page_count, 1);
 
@@ -221,8 +231,13 @@ Hello three.
         .with_pdf_standards(vec![PdfStandard::A2b])
         .with_creation_timestamp(1_700_000_000)
         .with_ident("bolivar-stable-id");
-    let out1 = compile_source(source, &opts_a).expect("compile pdf/a-2b #1");
-    let out2 = compile_source(source, &opts_a).expect("compile pdf/a-2b #2");
+    let compiler = test_compiler();
+    let out1 = compiler
+        .compile_source(source, &opts_a)
+        .expect("compile pdf/a-2b #1");
+    let out2 = compiler
+        .compile_source(source, &opts_a)
+        .expect("compile pdf/a-2b #2");
     assert_eq!(
         out1.pdf, out2.pdf,
         "deterministic PDFs must be byte-identical"
@@ -231,7 +246,9 @@ Hello three.
 
     // Page range selection: only page 2
     let opts_p2 = CompileOptions::default().with_page_ranges("2");
-    let out_p2 = compile_source(source, &opts_p2).expect("compile page 2 only");
+    let out_p2 = compiler
+        .compile_source(source, &opts_p2)
+        .expect("compile page 2 only");
     let text_p2 = extract_text(&out_p2.pdf, None).expect("extract page 2");
     assert!(text_p2.contains("Hello two."), "got: {text_p2}");
     assert!(!text_p2.contains("Hello one."), "got: {text_p2}");
@@ -305,23 +322,18 @@ fn compile_from_disk_file_and_reusable_compiler() {
     std::fs::write(dir.join("part.typ"), "Included from disk.").unwrap();
     std::fs::write(&main_typ, "= Disk Doc\n#include \"part.typ\"\n").unwrap();
 
-    let out = compile_file(&main_typ, &CompileOptions::default()).expect("compile file");
+    let compiler = test_compiler();
+    let out = compiler
+        .compile_file(&main_typ, &CompileOptions::default())
+        .expect("compile file");
     let text = extract_text(&out.pdf, None).expect("extract text");
     assert!(text.contains("Included from disk."), "got: {text}");
 
-    // Reusable compiler with embedded-only fonts (no system font scan)
-    let compiler = Compiler::new(&FontOptions {
-        embedded_fonts: true,
-        system_fonts: false,
-        font_paths: Vec::new(),
-        font_bytes: Vec::new(),
-    })
-    .expect("build embedded-only compiler");
     let out2 = compiler
-        .compile_source("= Embedded Only\nFast render.", &CompileOptions::default())
-        .expect("compile embedded only");
+        .compile_source("= Reusable\nFast render.", &CompileOptions::default())
+        .expect("reuse compiler");
     let text2 = extract_text(&out2.pdf, None).expect("extract text");
-    assert!(text2.contains("Embedded Only"), "got: {text2}");
+    assert!(text2.contains("Reusable"), "got: {text2}");
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -342,8 +354,9 @@ fn regression_pdfa_default_timestamp_markdown_images_footnotes_and_html_edge_cas
     let md = format!(
         "Paragraph with [empty]() and [unsafe](javascript:alert(1)) and footnote[^1].\n\n![Red Box]({tiny_svg})\n\n[^1]: Footnote body text.\n"
     );
-    let md_out =
-        compile_markdown(&md, &DocumentStyle::default(), &CompileOptions::default()).unwrap();
+    let md_out = test_compiler()
+        .compile_markdown(&md, &DocumentStyle::default(), &CompileOptions::default())
+        .unwrap();
     assert!(
         md_out.warnings.is_empty(),
         "Markdown image/footnote must not emit Typst dropped-element warnings: {:?}",
@@ -367,8 +380,9 @@ fn regression_pdfa_default_timestamp_markdown_images_footnotes_and_html_edge_cas
   <p style="page-break-before: always;">Second Page</p>
 </div>"#
     );
-    let html_out =
-        compile_html(&html, &DocumentStyle::default(), &CompileOptions::default()).unwrap();
+    let html_out = test_compiler()
+        .compile_html(&html, &DocumentStyle::default(), &CompileOptions::default())
+        .unwrap();
     assert_eq!(html_out.page_count, 2);
     assert!(
         html_out.warnings.is_empty(),
@@ -389,21 +403,24 @@ fn fresh_dir(name: &str) -> std::path::PathBuf {
     dir
 }
 
-/// A compiler with Typst's embedded fonts only: no system font scan.
-fn embedded_only() -> Compiler {
-    Compiler::new(&FontOptions {
-        embedded_fonts: true,
-        system_fonts: false,
-        font_paths: Vec::new(),
-        font_bytes: Vec::new(),
+/// Keep text fixtures independent of host fonts, including in the JVM feature set.
+fn test_compiler() -> &'static Compiler {
+    static COMPILER: OnceLock<Compiler> = OnceLock::new();
+    COMPILER.get_or_init(|| {
+        Compiler::new(&FontOptions {
+            system_fonts: false,
+            #[cfg(not(feature = "embedded-fonts"))]
+            font_bytes: typst_assets::fonts().map(<[u8]>::to_vec).collect(),
+            ..FontOptions::default()
+        })
+        .expect("load test fonts")
     })
-    .expect("build embedded-only compiler")
 }
 
 #[cfg(all(feature = "markdown", feature = "html"))]
 #[test]
 fn non_ascii_inline_styles_and_image_paths_do_not_panic() {
-    let compiler = embedded_only();
+    let compiler = test_compiler();
     let opts = CompileOptions::default();
     let style = DocumentStyle::default();
 
@@ -437,7 +454,7 @@ fn entry_file_does_not_hide_a_real_main_typ() {
     std::fs::write(dir.join("main.typ"), "#let x = [MAINFILE]").unwrap();
     let report = dir.join("report.typ");
     std::fs::write(&report, "#import \"main.typ\": x\n= Report #x\n").unwrap();
-    let compiler = embedded_only();
+    let compiler = test_compiler();
 
     let out = compiler
         .compile_file(&report, &CompileOptions::default())
@@ -468,7 +485,7 @@ fn entry_file_does_not_hide_a_real_main_typ() {
 
 #[test]
 fn virtual_files_reject_root_empty_and_nul_paths_and_support_reexported_bytes() {
-    let compiler = embedded_only();
+    let compiler = test_compiler();
     for bad in ["", "/", ".", "\0main.typ", "a/\0b.txt"] {
         let opts =
             CompileOptions::default().with_bytes(bad, bolivar_typst::Bytes::from_string("x"));
@@ -510,8 +527,7 @@ fn html_keeps_nbsp_and_ordered_list_starts() {
 #[test]
 fn fallback_fonts_load_lazily_from_disk_and_are_shared() {
     let dir = fresh_dir("fallback_fonts");
-    let paths: Vec<_> = bolivar_typst::embedded_font_bytes()
-        .into_iter()
+    let paths: Vec<_> = typst_assets::fonts()
         .enumerate()
         .map(|(i, data)| {
             let path = dir.join(format!("font{i}.bin"));
@@ -581,7 +597,7 @@ fn font_directory_scan_reports_bad_font_files() {
 #[cfg(feature = "html")]
 #[test]
 fn footer_respects_single_and_total_page_patterns() {
-    let compiler = embedded_only();
+    let compiler = test_compiler();
     for (pattern, expected) in [("1", ["1", "2"]), ("1 / 1", ["1 / 2", "2 / 2"])] {
         let style = DocumentStyle::default()
             .with_footer("Footer")
@@ -608,7 +624,7 @@ fn footer_respects_single_and_total_page_patterns() {
 #[cfg(feature = "html")]
 #[test]
 fn html_blocks_separate_inline_text_and_keep_nested_page_breaks() {
-    let compiler = embedded_only();
+    let compiler = test_compiler();
     for style in [
         "",
         "color:red",
