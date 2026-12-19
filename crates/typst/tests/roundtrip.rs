@@ -604,3 +604,34 @@ fn footer_respects_single_and_total_page_patterns() {
         }
     }
 }
+
+#[cfg(feature = "html")]
+#[test]
+fn html_blocks_separate_inline_text_and_keep_nested_page_breaks() {
+    let compiler = embedded_only();
+    for style in [
+        "",
+        "color:red",
+        "text-align:center",
+        "text-align:justify;font-weight:bold",
+    ] {
+        let html = format!(
+            r#"Intro<p>Hello</p><div style="{style}">Outer<div>Inner</div><p style="page-break-before:always">Next</p></div>"#
+        );
+        let out = compiler
+            .compile_html(&html, &DocumentStyle::default(), &CompileOptions::default())
+            .unwrap();
+        assert_eq!(out.page_count, 2, "style: {style}");
+        let text = extract_text(&out.pdf, None).unwrap();
+        let (first, second) = text.split_once('\x0c').unwrap();
+        assert_eq!(
+            first
+                .lines()
+                .filter(|line| !line.is_empty())
+                .collect::<Vec<_>>(),
+            ["Intro", "Hello", "Outer", "Inner"],
+            "style: {style}"
+        );
+        assert_eq!(second.trim(), "Next");
+    }
+}

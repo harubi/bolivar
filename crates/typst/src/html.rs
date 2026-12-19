@@ -493,6 +493,15 @@ impl<'a> EmitCtx<'a> {
         self.pending_space = false;
     }
 
+    // Plain paragraphs and structural wrappers have no Typst block of their own.
+    // End any preceding inline run before discarding its whitespace state.
+    fn start_block(&mut self) {
+        if !self.at_block_start {
+            self.out.push_str("\n\n");
+        }
+        self.reset_block();
+    }
+
     fn flush_space_before_inline(&mut self) {
         if self.pending_space && !self.at_block_start {
             self.out.push(' ');
@@ -598,7 +607,7 @@ impl<'a> EmitCtx<'a> {
                         self.reset_block();
                     }
                     "p" => {
-                        self.reset_block();
+                        self.start_block();
                         if css.text_align == Some("justify") {
                             self.out.push_str("#par(justify: true)[");
                             self.container_depth += 1;
@@ -739,23 +748,13 @@ impl<'a> EmitCtx<'a> {
                     }
                     "div" | "section" | "article" | "main" | "header" | "footer" | "aside"
                     | "nav" => {
-                        // Only wrap in `#block[...]` when styled/aligned; keeping bare layout
-                        // wrappers flat allows `page-break-before` inside `<div>` to work cleanly.
-                        self.reset_block();
-                        if css.text_align.is_some() || css.has_inline_style() {
-                            self.wrap_align(css.text_align, |this| {
-                                this.out.push_str("#block[");
-                                this.container_depth += 1;
-                                this.reset_block();
-                                this.emit_styled_children(id, &css, depth);
-                                this.container_depth -= 1;
-                                this.out.push_str("]\n\n");
-                            });
-                        } else {
-                            self.emit_children(id, depth);
-                            if !self.out.ends_with("\n\n") {
-                                self.out.push_str("\n\n");
-                            }
+                        // Style the flow directly so descendant page breaks stay at page level.
+                        self.start_block();
+                        self.wrap_align(css.text_align, |this| {
+                            this.emit_styled_children(id, &css, depth);
+                        });
+                        if !self.out.ends_with("\n\n") {
+                            self.out.push_str("\n\n");
                         }
                         self.reset_block();
                     }
@@ -805,16 +804,12 @@ impl<'a> EmitCtx<'a> {
         match text_align {
             Some(align @ ("left" | "center" | "right")) => {
                 let _ = write!(self.out, "#align({align})[");
-                self.container_depth += 1;
                 f(self);
-                self.container_depth -= 1;
                 self.out.push_str("]\n");
             }
             Some("justify") => {
-                self.out.push_str("#block[#set par(justify: true)\n");
-                self.container_depth += 1;
+                self.out.push_str("#[#set par(justify: true)\n");
                 f(self);
-                self.container_depth -= 1;
                 self.out.push_str("]\n");
             }
             _ => f(self),
