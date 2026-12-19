@@ -289,6 +289,7 @@ dependencies = [
  "clap",
  "hotpath",
  "memmap2",
+ "same-file",
  "serde",
  "serde_json",
 ]

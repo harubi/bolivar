@@ -78,6 +78,8 @@ fn cli_compile_extract_and_info_roundtrip() {
             typ_path.to_str().unwrap(),
             "-o",
             dot_self.to_str().unwrap(),
+            "--input",
+            "greeting=Hello",
             "--no-system-fonts",
         ])
         .status()
@@ -233,4 +235,48 @@ fn cli_compile_finds_images_beside_markdown_and_prints_one_error_prefix() {
     assert!(!stderr.contains("error: error:"), "got: {stderr}");
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn extract_preserves_input_even_through_hard_links() {
+    let dir = std::env::temp_dir().join(format!("bolivar_extract_alias_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = dir.join("source.pdf");
+    let alias = dir.join("output.txt");
+    let pdf = include_bytes!("../../core/tests/fixtures/simple1.pdf");
+    std::fs::write(&input, pdf).unwrap();
+    std::fs::hard_link(&input, &alias).unwrap();
+    for output in [&input, &alias] {
+        let result = Command::new(bolivar_bin())
+            .arg("extract")
+            .arg(&input)
+            .arg("-o")
+            .arg(output)
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("refusing to overwrite"));
+        assert_eq!(std::fs::read(&input).unwrap(), pdf);
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(all(feature = "typst", unix))]
+#[test]
+fn compile_preserves_input_when_inferred_output_links_to_it() {
+    let dir = std::env::temp_dir().join(format!("bolivar_compile_alias_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = dir.join("source.typ");
+    std::fs::write(&input, "= Original").unwrap();
+    std::os::unix::fs::symlink(&input, input.with_extension("pdf")).unwrap();
+    let result = Command::new(bolivar_bin())
+        .arg("compile")
+        .arg(&input)
+        .arg("--no-system-fonts")
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("refusing to overwrite"));
+    assert_eq!(std::fs::read_to_string(input).unwrap(), "= Original");
+    std::fs::remove_dir_all(dir).unwrap();
 }

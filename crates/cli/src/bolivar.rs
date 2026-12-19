@@ -394,15 +394,29 @@ fn read_input_string(input: &Path) -> Result<String, Box<dyn std::error::Error>>
     }
 }
 
-#[cfg(feature = "typst")]
-fn same_file_path(a: &Path, b: &Path) -> bool {
-    if a == b {
-        return true;
+/// Compare the open destination with the input before truncating it. Both
+/// symbolic and hard links can point at the input, even for inferred outputs.
+fn write_output(input: &Path, output: &Path, bytes: &[u8]) -> io::Result<()> {
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(output)?;
+    if !file.metadata()?.is_file() {
+        return (&file).write_all(bytes);
     }
-    if let (Ok(ca), Ok(cb)) = (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
-        return ca == cb;
+    let mut destination = same_file::Handle::from_file(file)?;
+    if input.as_os_str() != "-" && same_file::Handle::from_path(input)? == destination {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "refusing to overwrite input file '{}' (specify a different -o/--output)",
+                input.display()
+            ),
+        ));
     }
-    false
+    destination.as_file().set_len(0)?;
+    destination.as_file_mut().write_all(bytes)
 }
 
 #[cfg(feature = "typst")]
@@ -411,13 +425,6 @@ fn resolve_output_path(
     output: Option<&Path>,
 ) -> Result<PathBuf, Box<dyn std::error::Error>> {
     if let Some(out) = output {
-        if input.as_os_str() != "-" && same_file_path(input, out) {
-            return Err(format!(
-                "refusing to overwrite input file '{}' (specify a different -o/--output)",
-                input.display()
-            )
-            .into());
-        }
         return Ok(out.to_path_buf());
     }
     if input.as_os_str() == "-" {
@@ -523,7 +530,7 @@ fn run_create(
         stdout.write_all(&compiled.pdf)?;
         stdout.flush()?;
     } else {
-        std::fs::write(&out_path, &compiled.pdf)
+        write_output(input, &out_path, &compiled.pdf)
             .map_err(|e| format!("failed to write '{}': {e}", out_path.display()))?;
     }
     Ok(())
@@ -613,8 +620,10 @@ fn run_extract(args: &ExtractArgs) -> Result<(), Box<dyn std::error::Error>> {
     };
 
     match &args.output {
-        Some(path) if path.as_os_str() != "-" => std::fs::write(path, rendered)
-            .map_err(|e| format!("failed to write '{}': {e}", path.display()))?,
+        Some(path) if path.as_os_str() != "-" => {
+            write_output(&args.input, path, rendered.as_bytes())
+                .map_err(|e| format!("failed to write '{}': {e}", path.display()))?
+        }
         _ => {
             let mut stdout = io::stdout().lock();
             stdout.write_all(rendered.as_bytes())?;

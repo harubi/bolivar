@@ -17,6 +17,7 @@ hotpath.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 memmap2.workspace = true
+same-file = "1"
 
 [features]
 default = ["typst"]
