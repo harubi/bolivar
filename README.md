@@ -350,6 +350,8 @@ bolivar extract report.pdf
 bolivar info report.pdf --json
 ```
 
+Full documents use PDF tags by default. Selecting pages with `--pages` or the equivalent API option disables tagging automatically. Typst rejects explicit tagging with a page range.
+
 ```python
 import bolivar
 

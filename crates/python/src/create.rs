@@ -316,7 +316,7 @@ fn build_compile_options(
     files: Option<&Bound<'_, PyAny>>,
     data: Option<&Bound<'_, PyAny>>,
     pdf_standards: Option<Vec<String>>,
-    tagged: bool,
+    tagged: Option<bool>,
     page_ranges: Option<String>,
     creator: Option<String>,
     ident: Option<String>,
@@ -506,7 +506,7 @@ impl PyTypstCompiler {
         Ok(Self { inner })
     }
 
-    #[pyo3(signature = (source, *, root = None, package_root = None, inputs = None, files = None, data = None, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+    #[pyo3(signature = (source, *, root = None, package_root = None, inputs = None, files = None, data = None, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
     fn compile_typst(
         &self,
         py: Python<'_>,
@@ -517,7 +517,7 @@ impl PyTypstCompiler {
         files: Option<&Bound<'_, PyAny>>,
         data: Option<&Bound<'_, PyAny>>,
         pdf_standards: Option<Vec<String>>,
-        tagged: bool,
+        tagged: Option<bool>,
         page_ranges: Option<String>,
         creator: Option<String>,
         ident: Option<String>,
@@ -543,7 +543,7 @@ impl PyTypstCompiler {
         Ok(PyCompileResult::from_output(py, out))
     }
 
-    #[pyo3(signature = (source, *, root = None, package_root = None, inputs = None, files = None, data = None, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+    #[pyo3(signature = (source, *, root = None, package_root = None, inputs = None, files = None, data = None, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
     fn compile_typst_async<'py>(
         &self,
         py: Python<'py>,
@@ -554,7 +554,7 @@ impl PyTypstCompiler {
         files: Option<&Bound<'_, PyAny>>,
         data: Option<&Bound<'_, PyAny>>,
         pdf_standards: Option<Vec<String>>,
-        tagged: bool,
+        tagged: Option<bool>,
         page_ranges: Option<String>,
         creator: Option<String>,
         ident: Option<String>,
@@ -589,7 +589,7 @@ impl PyTypstCompiler {
         })
     }
 
-    #[pyo3(signature = (path, *, root = None, package_root = None, inputs = None, files = None, data = None, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+    #[pyo3(signature = (path, *, root = None, package_root = None, inputs = None, files = None, data = None, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
     fn compile_typst_file(
         &self,
         py: Python<'_>,
@@ -600,7 +600,7 @@ impl PyTypstCompiler {
         files: Option<&Bound<'_, PyAny>>,
         data: Option<&Bound<'_, PyAny>>,
         pdf_standards: Option<Vec<String>>,
-        tagged: bool,
+        tagged: Option<bool>,
         page_ranges: Option<String>,
         creator: Option<String>,
         ident: Option<String>,
@@ -626,7 +626,7 @@ impl PyTypstCompiler {
         Ok(PyCompileResult::from_output(py, out))
     }
 
-    #[pyo3(signature = (markdown, *, title = None, authors = None, description = None, keywords = None, paper = None, paper_size = None, landscape = false, margin = None, font = None, font_size = None, lang = None, header = None, footer = None, page_numbering = None, root = None, files = None, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+    #[pyo3(signature = (markdown, *, title = None, authors = None, description = None, keywords = None, paper = None, paper_size = None, landscape = false, margin = None, font = None, font_size = None, lang = None, header = None, footer = None, page_numbering = None, root = None, files = None, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
     fn compile_markdown(
         &self,
         py: Python<'_>,
@@ -648,7 +648,7 @@ impl PyTypstCompiler {
         root: Option<PathBuf>,
         files: Option<&Bound<'_, PyAny>>,
         pdf_standards: Option<Vec<String>>,
-        tagged: bool,
+        tagged: Option<bool>,
         page_ranges: Option<String>,
         creator: Option<String>,
         ident: Option<String>,
@@ -690,7 +690,7 @@ impl PyTypstCompiler {
         Ok(PyCompileResult::from_output(py, out))
     }
 
-    #[pyo3(signature = (html, *, title = None, authors = None, description = None, keywords = None, paper = None, paper_size = None, landscape = false, margin = None, font = None, font_size = None, lang = None, header = None, footer = None, page_numbering = None, root = None, files = None, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+    #[pyo3(signature = (html, *, title = None, authors = None, description = None, keywords = None, paper = None, paper_size = None, landscape = false, margin = None, font = None, font_size = None, lang = None, header = None, footer = None, page_numbering = None, root = None, files = None, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
     fn compile_html(
         &self,
         py: Python<'_>,
@@ -712,7 +712,7 @@ impl PyTypstCompiler {
         root: Option<PathBuf>,
         files: Option<&Bound<'_, PyAny>>,
         pdf_standards: Option<Vec<String>>,
-        tagged: bool,
+        tagged: Option<bool>,
         page_ranges: Option<String>,
         creator: Option<String>,
         ident: Option<String>,
@@ -774,7 +774,7 @@ where
 }
 
 #[pyfunction]
-#[pyo3(signature = (source, *, root = None, package_root = None, inputs = None, files = None, data = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+#[pyo3(signature = (source, *, root = None, package_root = None, inputs = None, files = None, data = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
 fn compile_typst<'py>(
     py: Python<'py>,
     source: &str,
@@ -788,7 +788,7 @@ fn compile_typst<'py>(
     system_fonts: bool,
     embedded_fonts: bool,
     pdf_standards: Option<Vec<String>>,
-    tagged: bool,
+    tagged: Option<bool>,
     page_ranges: Option<String>,
     creator: Option<String>,
     ident: Option<String>,
@@ -822,7 +822,7 @@ fn compile_typst<'py>(
 }
 
 #[pyfunction]
-#[pyo3(signature = (path, *, root = None, package_root = None, inputs = None, files = None, data = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+#[pyo3(signature = (path, *, root = None, package_root = None, inputs = None, files = None, data = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
 fn compile_typst_file<'py>(
     py: Python<'py>,
     path: PathBuf,
@@ -836,7 +836,7 @@ fn compile_typst_file<'py>(
     system_fonts: bool,
     embedded_fonts: bool,
     pdf_standards: Option<Vec<String>>,
-    tagged: bool,
+    tagged: Option<bool>,
     page_ranges: Option<String>,
     creator: Option<String>,
     ident: Option<String>,
@@ -870,7 +870,7 @@ fn compile_typst_file<'py>(
 }
 
 #[pyfunction]
-#[pyo3(signature = (markdown, *, title = None, authors = None, description = None, keywords = None, paper = None, paper_size = None, landscape = false, margin = None, font = None, font_size = None, lang = None, header = None, footer = None, page_numbering = None, root = None, files = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+#[pyo3(signature = (markdown, *, title = None, authors = None, description = None, keywords = None, paper = None, paper_size = None, landscape = false, margin = None, font = None, font_size = None, lang = None, header = None, footer = None, page_numbering = None, root = None, files = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
 fn compile_markdown<'py>(
     py: Python<'py>,
     markdown: &str,
@@ -895,7 +895,7 @@ fn compile_markdown<'py>(
     system_fonts: bool,
     embedded_fonts: bool,
     pdf_standards: Option<Vec<String>>,
-    tagged: bool,
+    tagged: Option<bool>,
     page_ranges: Option<String>,
     creator: Option<String>,
     ident: Option<String>,
@@ -945,7 +945,7 @@ fn compile_markdown<'py>(
 }
 
 #[pyfunction]
-#[pyo3(signature = (html, *, title = None, authors = None, description = None, keywords = None, paper = None, paper_size = None, landscape = false, margin = None, font = None, font_size = None, lang = None, header = None, footer = None, page_numbering = None, root = None, files = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+#[pyo3(signature = (html, *, title = None, authors = None, description = None, keywords = None, paper = None, paper_size = None, landscape = false, margin = None, font = None, font_size = None, lang = None, header = None, footer = None, page_numbering = None, root = None, files = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
 fn compile_html<'py>(
     py: Python<'py>,
     html: &str,
@@ -970,7 +970,7 @@ fn compile_html<'py>(
     system_fonts: bool,
     embedded_fonts: bool,
     pdf_standards: Option<Vec<String>>,
-    tagged: bool,
+    tagged: Option<bool>,
     page_ranges: Option<String>,
     creator: Option<String>,
     ident: Option<String>,
@@ -1020,7 +1020,7 @@ fn compile_html<'py>(
 }
 
 #[pyfunction]
-#[pyo3(signature = (source, *, root = None, package_root = None, inputs = None, files = None, data = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = true, page_ranges = None, creator = None, ident = None, timestamp = None))]
+#[pyo3(signature = (source, *, root = None, package_root = None, inputs = None, files = None, data = None, font_paths = None, font_bytes = None, system_fonts = true, embedded_fonts = true, pdf_standards = None, tagged = None, page_ranges = None, creator = None, ident = None, timestamp = None))]
 fn compile_typst_async<'py>(
     py: Python<'py>,
     source: String,
@@ -1034,7 +1034,7 @@ fn compile_typst_async<'py>(
     system_fonts: bool,
     embedded_fonts: bool,
     pdf_standards: Option<Vec<String>>,
-    tagged: bool,
+    tagged: Option<bool>,
     page_ranges: Option<String>,
     creator: Option<String>,
     ident: Option<String>,

@@ -68,6 +68,7 @@ class CompilerTest {
     assertTrue(result.pdf().length > 100);
 
     try (var doc = result.open()) {
+      assertTrue(doc.metadata().tagged());
       String text = doc.text();
       assertTrue(text.contains("Hello Java 25"), text);
       assertTrue(text.contains("Alpha"), text);
@@ -122,10 +123,19 @@ class CompilerTest {
       byte[] pdf2 = compiler.compile(Source.file(typFile), detOpts).pdf();
       assertArrayEquals(pdf1, pdf2);
 
-      var p2Opts = CompileOptions.defaults().withPageRanges("2").withTagged(false);
-      String p2Text = Document.extractText(compiler.compile(Source.file(typFile), p2Opts).pdf());
-      assertTrue(p2Text.contains("Two"), p2Text);
-      assertFalse(p2Text.contains("One"), p2Text);
+      var p2Opts = CompileOptions.defaults().withPageRanges("2");
+      try (var page = compiler.compile(Source.file(typFile), p2Opts).open()) {
+        assertFalse(page.metadata().tagged());
+        assertEquals(1, page.pageCount());
+        String p2Text = page.text();
+        assertTrue(p2Text.contains("Two"), p2Text);
+        assertFalse(p2Text.contains("One"), p2Text);
+      }
+      var error =
+          assertThrows(
+              PdfException.InvalidArgument.class,
+              () -> compiler.compile(Source.file(typFile), p2Opts.withTagged(true)));
+      assertEquals("tagged", error.field());
     }
     assertEquals(before, Native.liveHandles());
   }

@@ -121,10 +121,12 @@ def test_reusable_compiler_standards_determinism_and_file(tmp_path: Path) -> Non
     assert r1.page_count == 2
     assert r1.pdf == r2.pdf
 
-    p2 = compiler.compile_typst_file(typ_file, page_ranges="2", tagged=False)
+    p2 = compiler.compile_typst_file(typ_file, page_ranges="2")
     text = bolivar.extract_text(p2.pdf)
     assert "Two" in text
     assert "One" not in text
+    with pytest.raises(ValueError, match="tagged"):
+        compiler.compile_typst_file(typ_file, page_ranges="2", tagged=True)
 
 
 def test_compile_error_carries_diagnostics() -> None:

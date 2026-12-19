@@ -316,7 +316,7 @@ fn parse_compile_options(
                     }
                     opts.pdf.standards = stds;
                 }
-                "tagged" => opts.pdf.tagged = json_bool(&v, "tagged")?,
+                "tagged" => opts.pdf.tagged = Some(json_bool(&v, "tagged")?),
                 "page_ranges" => {
                     opts.pdf.page_ranges = Some(json_str(&v, "page_ranges")?.to_owned());
                 }

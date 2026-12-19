@@ -180,6 +180,14 @@ fn build_pdf_options(world: &BolivarWorld, pdf_opts: &PdfExportOptions) -> Resul
         None => None,
     };
 
+    let tagged = pdf_opts.tagged.unwrap_or(page_ranges.is_none());
+    if tagged && page_ranges.is_some() {
+        return Err(TypstError::invalid_option(
+            "tagged",
+            "tagged PDF output is incompatible with page ranges",
+        ));
+    }
+
     let ident = match &pdf_opts.ident {
         Some(id) => Smart::Custom(id.clone()),
         None => Smart::Auto,
@@ -196,7 +204,7 @@ fn build_pdf_options(world: &BolivarWorld, pdf_opts: &PdfExportOptions) -> Resul
         timestamp: world.pdf_timestamp(),
         page_ranges,
         standards,
-        tagged: pdf_opts.tagged,
+        tagged,
         pretty: false,
     })
 }

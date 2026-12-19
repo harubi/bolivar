@@ -230,14 +230,15 @@ Hello three.
     assert_eq!(out1.page_count, 3);
 
     // Page range selection: only page 2
-    let opts_p2 = CompileOptions::default()
-        .with_page_ranges("2")
-        .with_tagged(false);
+    let opts_p2 = CompileOptions::default().with_page_ranges("2");
     let out_p2 = compile_source(source, &opts_p2).expect("compile page 2 only");
     let text_p2 = extract_text(&out_p2.pdf, None).expect("extract page 2");
     assert!(text_p2.contains("Hello two."), "got: {text_p2}");
     assert!(!text_p2.contains("Hello one."), "got: {text_p2}");
     assert!(!text_p2.contains("Hello three."), "got: {text_p2}");
+
+    let err = compile_source(source, &opts_p2.with_tagged(true)).unwrap_err();
+    assert_eq!(err.field(), Some("tagged"));
 
     // Incompatible PDF standards fail fast with field = "pdf_standards"
     let bad_opts =

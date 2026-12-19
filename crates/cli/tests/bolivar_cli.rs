@@ -280,3 +280,32 @@ fn compile_preserves_input_when_inferred_output_links_to_it() {
     assert_eq!(std::fs::read_to_string(input).unwrap(), "= Original");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[cfg(feature = "typst")]
+#[test]
+fn compile_page_range_without_explicit_tag_option() {
+    let mut child = Command::new(bolivar_bin())
+        .args([
+            "compile",
+            "-",
+            "--pages",
+            "2",
+            "--no-system-fonts",
+            "-o",
+            "-",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"First\n#pagebreak()\nSecond")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    let text = bolivar_core::extract::extract_text(&out.stdout, None).unwrap();
+    assert!(text.contains("Second") && !text.contains("First"), "{text}");
+}

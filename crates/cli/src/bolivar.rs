@@ -105,7 +105,7 @@ struct CommonCreateArgs {
     #[arg(long)]
     no_tags: bool,
 
-    /// 1-based page ranges to export (e.g. "1-3, 5, 8-")
+    /// 1-based page ranges to export without PDF tags (e.g. "1-3, 5, 8-")
     #[arg(long)]
     pages: Option<String>,
 
@@ -331,7 +331,7 @@ fn build_compile_options(
         creation_timestamp: common.timestamp,
         pdf: PdfExportOptions {
             standards,
-            tagged: !common.no_tags,
+            tagged: common.no_tags.then_some(false),
             page_ranges: common.pages.clone(),
             creator: common.creator.clone(),
             ident: common.ident.clone(),

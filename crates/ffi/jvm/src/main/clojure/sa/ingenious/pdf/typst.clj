@@ -409,7 +409,7 @@
     :root               filesystem root path
     :package-root       Typst package root path
     :pdf-standards      keyword/string or seq (e.g. :1.7, :2.0, :a-2b, :ua-1)
-    :tagged             boolean
+    :tagged             boolean (defaults to false with :page-ranges and true otherwise)
     :page-ranges        string (e.g. \"1-3,5\")
     :creator            PDF creator metadata
     :ident              deterministic PDF identifier seed

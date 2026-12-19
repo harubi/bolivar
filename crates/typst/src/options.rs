@@ -137,31 +137,20 @@ impl FromStr for PdfStandard {
 }
 
 /// PDF export settings passed to `typst-pdf`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PdfExportOptions {
     /// Target PDF standards (e.g., `[PdfStandard::A2b, PdfStandard::Ua1]`).
     /// Empty means Typst's default (PDF 1.7).
     pub standards: Vec<PdfStandard>,
-    /// Whether to emit a tagged PDF for accessibility (default `true`).
-    pub tagged: bool,
+    /// Enable PDF tagging. By default, tag full documents and leave page ranges untagged.
+    /// Typst cannot export a page range with explicit `Some(true)`.
+    pub tagged: Option<bool>,
     /// Optional 1-based page ranges expression, e.g. `"1-3, 5, 8-"`.
     pub page_ranges: Option<String>,
     /// Optional `/Creator` metadata override (default uses Typst's creator).
     pub creator: Option<String>,
     /// Optional stable document identifier for reproducible PDF document IDs.
     pub ident: Option<String>,
-}
-
-impl Default for PdfExportOptions {
-    fn default() -> Self {
-        Self {
-            standards: Vec::new(),
-            tagged: true,
-            page_ranges: None,
-            creator: None,
-            ident: None,
-        }
-    }
 }
 
 /// Full configuration for compiling a Typst document to PDF.
@@ -245,7 +234,7 @@ impl CompileOptions {
 
     /// Enable or disable tagged PDF output.
     pub fn with_tagged(mut self, tagged: bool) -> Self {
-        self.pdf.tagged = tagged;
+        self.pdf.tagged = Some(tagged);
         self
     }
 

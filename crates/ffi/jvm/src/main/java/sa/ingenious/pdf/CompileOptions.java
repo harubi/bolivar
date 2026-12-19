@@ -254,6 +254,7 @@ public final class CompileOptions {
         creationTimestamp);
   }
 
+  /** Tag full documents by default. Page ranges require false or null. */
   public CompileOptions withTagged(@Nullable Boolean tagged) {
     return new CompileOptions(
         root,
