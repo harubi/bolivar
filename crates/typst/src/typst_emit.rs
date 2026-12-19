@@ -419,8 +419,14 @@ pub(crate) fn emit_preamble(out: &mut String, style: &DocumentStyle) -> Result<(
     }
     match (&style.footer, &style.page_numbering) {
         (Some(footer), Some(numbering)) => {
+            // Match Typst's built-in page numbering for a custom footer.
+            let both = numbering
+                .parse::<typst::model::NumberingPattern>()
+                .map_err(|err| TypstError::invalid_option("page_numbering", err))?
+                .pieces()
+                >= 2;
             page_args.push(format!(
-                "footer: context grid(columns: (1fr, auto), align: (left, right), text(size: 9pt, fill: luma(100), {}), text(size: 9pt, fill: luma(100), counter(page).display({}, both: true)))",
+                "footer: context grid(columns: (1fr, auto), align: (left, right), text(size: 9pt, fill: luma(100), {}), text(size: 9pt, fill: luma(100), counter(page).display({}, both: {both})))",
                 quote_str(footer),
                 quote_str(numbering)
             ));

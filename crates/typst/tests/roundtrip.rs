@@ -577,3 +577,30 @@ fn font_directory_scan_reports_bad_font_files() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[cfg(feature = "html")]
+#[test]
+fn footer_respects_single_and_total_page_patterns() {
+    let compiler = embedded_only();
+    for (pattern, expected) in [("1", ["1", "2"]), ("1 / 1", ["1 / 2", "2 / 2"])] {
+        let style = DocumentStyle::default()
+            .with_footer("Footer")
+            .with_page_numbering(pattern);
+        let out = compiler
+            .compile_html(
+                r#"<p>First</p><p style="break-before:page">Second</p>"#,
+                &style,
+                &CompileOptions::default(),
+            )
+            .unwrap();
+        let text = extract_text(&out.pdf, None).unwrap();
+        let pages: Vec<_> = text.split_terminator('\x0c').collect();
+        assert_eq!(pages.len(), 2);
+        for (page, number) in pages.iter().zip(expected) {
+            assert!(
+                page.contains("Footer") && page.lines().any(|line| line == number),
+                "{page}"
+            );
+        }
+    }
+}
