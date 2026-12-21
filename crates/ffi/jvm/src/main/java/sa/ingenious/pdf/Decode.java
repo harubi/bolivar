@@ -1,6 +1,7 @@
 package sa.ingenious.pdf;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -275,5 +276,53 @@ final class Decode {
   /** One named metadata range, or null when absent. */
   private static @Nullable String field(Columns c, RangeSlot slot) {
     return c.range(Schema.Metadata.Col.Ranges, slot.ordinal());
+  }
+
+  // ---- Typst compilation ------------------------------------------------------------------
+
+  /** Decode structured diagnostics from a {@code compile} batch. */
+  static List<Diagnostic> diagnostics(Columns cols) {
+    int[] sevs = cols.i32(Schema.Compile.Col.DiagSeverity);
+    int[] msgs = cols.i32(Schema.Compile.Col.DiagMessage);
+    int[] files = cols.i32(Schema.Compile.Col.DiagFile);
+    int[] lines = cols.i32(Schema.Compile.Col.DiagLine);
+    int[] columns = cols.i32(Schema.Compile.Col.DiagColumn);
+    int[] hintRanges = cols.i32(Schema.Compile.Col.DiagHintRange);
+    int[] hintIds = cols.i32(Schema.Compile.Col.DiagHints);
+
+    int count = sevs.length;
+    if (count == 0) {
+      return List.of();
+    }
+    List<Diagnostic> result = new ArrayList<>(count);
+    for (int i = 0; i < count; i++) {
+      Diagnostic.Severity severity =
+          sevs[i] == 0 ? Diagnostic.Severity.WARNING : Diagnostic.Severity.ERROR;
+      String message = cols.string(msgs[i]);
+      if (message == null) {
+        message = "";
+      }
+      String file = cols.string(files[i]);
+      Integer line = lines[i] < 0 ? null : lines[i];
+      Integer col = columns[i] < 0 ? null : columns[i];
+      int hStart = hintRanges[2 * i];
+      int hEnd = hintRanges[2 * i + 1];
+      List<String> hints = new ArrayList<>(Math.max(hEnd - hStart, 0));
+      for (int h = hStart; h < hEnd; h++) {
+        String hint = cols.string(hintIds[h]);
+        if (hint != null) {
+          hints.add(hint);
+        }
+      }
+      result.add(new Diagnostic(severity, message, hints, file, line, col));
+    }
+    return List.copyOf(result);
+  }
+
+  /** Decode a successful {@code compile} batch into a {@link CompileResult}. */
+  static CompileResult compileResult(Columns cols) {
+    byte[] pdf = cols.u8(Schema.Compile.Col.Pdf);
+    int pageCount = Math.toIntExact(cols.integer(Schema.Compile.IntSlot.PageCount));
+    return CompileResult.ofOwned(pdf, pageCount, diagnostics(cols));
   }
 }

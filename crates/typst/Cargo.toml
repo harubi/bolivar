@@ -1,0 +1,36 @@
+[package]
+name = "bolivar-typst"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords = ["pdf", "typst", "pdf-generation", "markdown", "html"]
+categories = ["text-processing"]
+description = "Typst-powered PDF creation for the bolivar PDF toolkit"
+
+[features]
+default = ["embedded-fonts", "system-fonts", "markdown", "html"]
+embedded-fonts = ["typst-kit/embedded-fonts", "dep:typst-assets"]
+system-fonts = ["typst-kit/scan-fonts"]
+markdown = ["dep:pulldown-cmark", "dep:base64"]
+html = ["dep:html5ever", "dep:markup5ever", "dep:base64"]
+
+[dependencies]
+typst = "0.15"
+typst-layout = "0.15"
+typst-pdf = "0.15"
+typst-kit = { version = "0.15", default-features = false, features = ["datetime"] }
+typst-assets = { version = "0.15", optional = true, features = ["fonts"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+pulldown-cmark = { version = "0.13", optional = true, default-features = false, features = ["simd"] }
+html5ever = { version = "0.39", optional = true }
+markup5ever = { version = "0.39", optional = true }
+base64 = { version = "0.23", optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+bolivar-core.workspace = true
+typst-assets = { version = "0.15", features = ["fonts"] }

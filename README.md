@@ -1,6 +1,6 @@
 # bolivar
 
-Fast PDF text and table extraction. Written in Rust, drop-in compatible with pdfminer and pdfplumber.
+Fast PDF toolkit: read, extract text and tables, and create PDFs with Typst. Written in Rust, drop-in compatible with pdfminer and pdfplumber.
 
 ## Install
 
@@ -21,6 +21,11 @@ sa.ingenious/bolivar {:mvn/version "<version>"}
 ```toml
 [dependencies]
 bolivar-core = "<version>"
+bolivar-typst = "<version>"
+```
+
+```sh
+cargo install bolivar-cli
 ```
 
 ## JVM requirements
@@ -331,6 +336,94 @@ from bolivar import extract_pages_async
 
 async for page in extract_pages_async(data, read_ahead=4):
     print(page.pageid)
+```
+
+## Create PDFs (Typst)
+
+Generate PDFs from Typst markup, Markdown, semantic HTML, or Clojure Hiccup across Rust, CLI, Python, Java 25, and Clojure. Typst's fallback fonts are bundled out of the box (packaged once in the JVM JAR), and `sys.inputs` plus JSON virtual data files stay 100% compatible with official `typst compile`.
+
+```sh
+bolivar compile report.typ -o report.pdf --data data.json --input title="Q4 Report" --pdf-standard a-2b
+bolivar markdown notes.md -o notes.pdf --paper a4
+bolivar html invoice.html -o invoice.pdf
+bolivar extract report.pdf
+bolivar info report.pdf --json
+```
+
+Full documents use PDF tags by default. Selecting pages with `--pages` or the equivalent API option disables tagging automatically. Typst rejects explicit tagging with a page range.
+
+```python
+import bolivar
+
+pdf = bolivar.compile_typst(
+    '= #sys.inputs.target\n#let d = json("data.json")\nTotal: #d.total',
+    inputs={"target": "Python"},
+    data={"total": "$42"},
+    pdf_standards=["a-2b"],
+)
+
+compiler = bolivar.TypstCompiler()
+res = compiler.compile_markdown("# Summary\n\nBuilt with **Typst**.", paper="a4")
+doc = res.open()  # inspect directly with bolivar's PDF reader
+```
+
+```java
+import sa.ingenious.pdf.CompileOptions;
+import sa.ingenious.pdf.Compiler;
+import sa.ingenious.pdf.DocumentStyle;
+import sa.ingenious.pdf.PdfStandard;
+import sa.ingenious.pdf.Source;
+
+var result = Compiler.render(
+    Source.typst("= Hello #sys.inputs.target\n#let d = json(\"data.json\")\n#d.note"),
+    CompileOptions.defaults()
+        .withInput("target", "Java 25")
+        .withFile("data.json", "{\"note\":\"Ready\"}")
+        .withStandards(PdfStandard.A_2B));
+
+try (var doc = result.open()) {
+    System.out.println(doc.text());
+}
+
+var md = Compiler.render(
+    Source.markdown("# Invoice\n\nBuilt with Typst.", DocumentStyle.defaults().withPaper("a4")));
+```
+
+```clojure
+(require '[sa.ingenious.pdf.typst :as typst])
+
+;; Data-driven Typst template with native EDN -> data.json
+(def report
+  (typst/compile
+    "#let d = json(\"data.json\")\n= #d.title\nRevenue: #d.revenue"
+    {:data {:title "Quarterly Report" :revenue "$1.5M"}
+     :pdf-standards [:a-2b]}))
+
+;; Or compose documents directly in Clojure Hiccup
+(def invoice
+  (typst/render
+    [:doc {:title "Invoice" :paper :a4 :margin :20mm}
+     [:h1 "Overview"]
+     [:p "Revenue grew " [:strong "24%"] "."]
+     [:table {:headers ["Quarter" "Revenue"] :columns [:1fr :1fr]}
+      [["Q1" "$1.2M"] ["Q2" "$1.5M"]]]]))
+```
+
+```rust
+use bolivar_typst::{CompileOptions, DocumentStyle, PdfStandard, compile_markdown, compile_source};
+
+fn main() -> bolivar_typst::Result<()> {
+    let opts = CompileOptions::default()
+        .with_input("target", "Rust")
+        .with_file("data.json", br#"{"note":"Fast"}"#.to_vec())
+        .with_pdf_standards(vec![PdfStandard::A2b]);
+    let out = compile_source("= Hello #sys.inputs.target\n#json(\"data.json\").note", &opts)?;
+    std::fs::write("out.pdf", &out.pdf)?;
+
+    let md = compile_markdown("# Summary\n\nBuilt with Typst.", &DocumentStyle::default(), &CompileOptions::default())?;
+    std::fs::write("summary.pdf", &md.pdf)?;
+    Ok(())
+}
 ```
 
 ## License

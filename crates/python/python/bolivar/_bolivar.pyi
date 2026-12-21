@@ -3,7 +3,8 @@
 Generated from PyO3 Rust bindings in crates/python/src/.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Awaitable, Iterator, Mapping, Sequence
+from os import PathLike
 from typing import Any, BinaryIO
 
 from typing_extensions import override
@@ -866,3 +867,277 @@ class _AsyncPageStream:
     def __aiter__(self) -> _AsyncPageStream: ...
     async def __anext__(self) -> LTPage: ...
     async def aclose(self) -> None: ...
+
+# ── create.rs ────────────────────────────────────────────────────────────
+
+class Diagnostic:
+    @property
+    def severity(self) -> str: ...
+    @property
+    def message(self) -> str: ...
+    @property
+    def hints(self) -> list[str]: ...
+    @property
+    def file(self) -> str | None: ...
+    @property
+    def line(self) -> int | None: ...
+    @property
+    def column(self) -> int | None: ...
+    @override
+    def __str__(self) -> str: ...
+    @override
+    def __repr__(self) -> str: ...
+
+class CompileError(Exception):
+    diagnostics: list[Diagnostic]
+    def __init__(
+        self,
+        *args: object,
+        diagnostics: Sequence[Diagnostic] | None = None,
+    ) -> None: ...
+
+class CompileResult:
+    @property
+    def pdf(self) -> bytes: ...
+    @property
+    def page_count(self) -> int: ...
+    @property
+    def warnings(self) -> list[Diagnostic]: ...
+    def open(
+        self,
+        password: str = "",
+        caching: bool = True,
+        fallback: bool = True,
+    ) -> PDFDocument: ...
+    @override
+    def __repr__(self) -> str: ...
+
+class TypstCompiler:
+    def __init__(
+        self,
+        *,
+        system_fonts: bool = True,
+        embedded_fonts: bool = True,
+        font_paths: Sequence[str | PathLike[str]] | None = None,
+        font_bytes: Sequence[bytes | bytearray | memoryview] | None = None,
+    ) -> None: ...
+    def compile_typst(
+        self,
+        source: str,
+        *,
+        root: str | PathLike[str] | None = None,
+        package_root: str | PathLike[str] | None = None,
+        inputs: Mapping[str, str] | None = None,
+        files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+        data: Any = None,
+        pdf_standards: Sequence[str] | None = None,
+        tagged: bool | None = None,
+        page_ranges: str | None = None,
+        creator: str | None = None,
+        ident: str | None = None,
+        timestamp: int | None = None,
+    ) -> CompileResult: ...
+    def compile_typst_async(
+        self,
+        source: str,
+        *,
+        root: str | PathLike[str] | None = None,
+        package_root: str | PathLike[str] | None = None,
+        inputs: Mapping[str, str] | None = None,
+        files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+        data: Any = None,
+        pdf_standards: Sequence[str] | None = None,
+        tagged: bool | None = None,
+        page_ranges: str | None = None,
+        creator: str | None = None,
+        ident: str | None = None,
+        timestamp: int | None = None,
+    ) -> Awaitable[CompileResult]: ...
+    def compile_typst_file(
+        self,
+        path: str | PathLike[str],
+        *,
+        root: str | PathLike[str] | None = None,
+        package_root: str | PathLike[str] | None = None,
+        inputs: Mapping[str, str] | None = None,
+        files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+        data: Any = None,
+        pdf_standards: Sequence[str] | None = None,
+        tagged: bool | None = None,
+        page_ranges: str | None = None,
+        creator: str | None = None,
+        ident: str | None = None,
+        timestamp: int | None = None,
+    ) -> CompileResult: ...
+    def compile_markdown(
+        self,
+        markdown: str,
+        *,
+        title: str | None = None,
+        authors: Sequence[str] | None = None,
+        description: str | None = None,
+        keywords: Sequence[str] | None = None,
+        paper: str | None = None,
+        paper_size: tuple[float, float] | None = None,
+        landscape: bool = False,
+        margin: str | tuple[str, str, str, str] | Mapping[str, str] | None = None,
+        font: str | None = None,
+        font_size: float | None = None,
+        lang: str | None = None,
+        header: str | None = None,
+        footer: str | None = None,
+        page_numbering: str | None = None,
+        root: str | PathLike[str] | None = None,
+        files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+        pdf_standards: Sequence[str] | None = None,
+        tagged: bool | None = None,
+        page_ranges: str | None = None,
+        creator: str | None = None,
+        ident: str | None = None,
+        timestamp: int | None = None,
+    ) -> CompileResult: ...
+    def compile_html(
+        self,
+        html: str,
+        *,
+        title: str | None = None,
+        authors: Sequence[str] | None = None,
+        description: str | None = None,
+        keywords: Sequence[str] | None = None,
+        paper: str | None = None,
+        paper_size: tuple[float, float] | None = None,
+        landscape: bool = False,
+        margin: str | tuple[str, str, str, str] | Mapping[str, str] | None = None,
+        font: str | None = None,
+        font_size: float | None = None,
+        lang: str | None = None,
+        header: str | None = None,
+        footer: str | None = None,
+        page_numbering: str | None = None,
+        root: str | PathLike[str] | None = None,
+        files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+        pdf_standards: Sequence[str] | None = None,
+        tagged: bool | None = None,
+        page_ranges: str | None = None,
+        creator: str | None = None,
+        ident: str | None = None,
+        timestamp: int | None = None,
+    ) -> CompileResult: ...
+
+def compile_typst(
+    source: str,
+    *,
+    root: str | PathLike[str] | None = None,
+    package_root: str | PathLike[str] | None = None,
+    inputs: Mapping[str, str] | None = None,
+    files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+    data: Any = None,
+    font_paths: Sequence[str | PathLike[str]] | None = None,
+    font_bytes: Sequence[bytes | bytearray | memoryview] | None = None,
+    system_fonts: bool = True,
+    embedded_fonts: bool = True,
+    pdf_standards: Sequence[str] | None = None,
+    tagged: bool | None = None,
+    page_ranges: str | None = None,
+    creator: str | None = None,
+    ident: str | None = None,
+    timestamp: int | None = None,
+) -> bytes: ...
+def compile_typst_file(
+    path: str | PathLike[str],
+    *,
+    root: str | PathLike[str] | None = None,
+    package_root: str | PathLike[str] | None = None,
+    inputs: Mapping[str, str] | None = None,
+    files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+    data: Any = None,
+    font_paths: Sequence[str | PathLike[str]] | None = None,
+    font_bytes: Sequence[bytes | bytearray | memoryview] | None = None,
+    system_fonts: bool = True,
+    embedded_fonts: bool = True,
+    pdf_standards: Sequence[str] | None = None,
+    tagged: bool | None = None,
+    page_ranges: str | None = None,
+    creator: str | None = None,
+    ident: str | None = None,
+    timestamp: int | None = None,
+) -> bytes: ...
+def compile_markdown(
+    markdown: str,
+    *,
+    title: str | None = None,
+    authors: Sequence[str] | None = None,
+    description: str | None = None,
+    keywords: Sequence[str] | None = None,
+    paper: str | None = None,
+    paper_size: tuple[float, float] | None = None,
+    landscape: bool = False,
+    margin: str | tuple[str, str, str, str] | Mapping[str, str] | None = None,
+    font: str | None = None,
+    font_size: float | None = None,
+    lang: str | None = None,
+    header: str | None = None,
+    footer: str | None = None,
+    page_numbering: str | None = None,
+    root: str | PathLike[str] | None = None,
+    files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+    font_paths: Sequence[str | PathLike[str]] | None = None,
+    font_bytes: Sequence[bytes | bytearray | memoryview] | None = None,
+    system_fonts: bool = True,
+    embedded_fonts: bool = True,
+    pdf_standards: Sequence[str] | None = None,
+    tagged: bool | None = None,
+    page_ranges: str | None = None,
+    creator: str | None = None,
+    ident: str | None = None,
+    timestamp: int | None = None,
+) -> bytes: ...
+def compile_html(
+    html: str,
+    *,
+    title: str | None = None,
+    authors: Sequence[str] | None = None,
+    description: str | None = None,
+    keywords: Sequence[str] | None = None,
+    paper: str | None = None,
+    paper_size: tuple[float, float] | None = None,
+    landscape: bool = False,
+    margin: str | tuple[str, str, str, str] | Mapping[str, str] | None = None,
+    font: str | None = None,
+    font_size: float | None = None,
+    lang: str | None = None,
+    header: str | None = None,
+    footer: str | None = None,
+    page_numbering: str | None = None,
+    root: str | PathLike[str] | None = None,
+    files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+    font_paths: Sequence[str | PathLike[str]] | None = None,
+    font_bytes: Sequence[bytes | bytearray | memoryview] | None = None,
+    system_fonts: bool = True,
+    embedded_fonts: bool = True,
+    pdf_standards: Sequence[str] | None = None,
+    tagged: bool | None = None,
+    page_ranges: str | None = None,
+    creator: str | None = None,
+    ident: str | None = None,
+    timestamp: int | None = None,
+) -> bytes: ...
+def compile_typst_async(
+    source: str,
+    *,
+    root: str | PathLike[str] | None = None,
+    package_root: str | PathLike[str] | None = None,
+    inputs: Mapping[str, str] | None = None,
+    files: Mapping[str, bytes | bytearray | memoryview] | None = None,
+    data: Any = None,
+    font_paths: Sequence[str | PathLike[str]] | None = None,
+    font_bytes: Sequence[bytes | bytearray | memoryview] | None = None,
+    system_fonts: bool = True,
+    embedded_fonts: bool = True,
+    pdf_standards: Sequence[str] | None = None,
+    tagged: bool | None = None,
+    page_ranges: str | None = None,
+    creator: str | None = None,
+    ident: str | None = None,
+    timestamp: int | None = None,
+) -> Awaitable[bytes]: ...

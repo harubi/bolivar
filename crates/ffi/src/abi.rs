@@ -6,10 +6,12 @@
 //! thread may run on a different carrier thread for each native call.
 
 use std::any::Any;
+use std::borrow::Cow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use bolivar_core::{ErrorKind, InvalidSetting, PdfError};
+use bolivar_typst::TypstError;
 
 /// Declares [`Code`] and [`Code::FAILURES`] from one list, so the names `bolivar_describe`
 /// exports cannot drift from the enum.
@@ -45,6 +47,7 @@ codes! {
     RuntimeError = 11 => "RUNTIME_ERROR",
     Panicked = 12 => "PANICKED",
     Unsupported = 13 => "UNSUPPORTED",
+    CompileError = 14 => "COMPILE_ERROR",
 }
 
 /// A failure: its code, a message, and the option field at fault, if any.
@@ -52,7 +55,7 @@ codes! {
 pub struct FfiError {
     pub code: Code,
     pub message: String,
-    pub field: Option<&'static str>,
+    pub field: Option<Cow<'static, str>>,
 }
 
 impl FfiError {
@@ -65,11 +68,11 @@ impl FfiError {
     }
 
     /// An invalid option or argument, naming the field at fault.
-    pub fn invalid(field: &'static str, message: impl Into<String>) -> Self {
+    pub fn invalid(field: impl Into<Cow<'static, str>>, message: impl Into<String>) -> Self {
         Self {
             code: Code::InvalidArgument,
             message: message.into(),
-            field: Some(field),
+            field: Some(field.into()),
         }
     }
 }
@@ -99,6 +102,26 @@ impl From<PdfError> for FfiError {
 impl From<InvalidSetting> for FfiError {
     fn from(error: InvalidSetting) -> Self {
         Self::invalid(error.field, error.message)
+    }
+}
+
+impl From<TypstError> for FfiError {
+    fn from(error: TypstError) -> Self {
+        match error {
+            TypstError::InvalidOption { field, message } => Self::invalid(field, message),
+            TypstError::Compile(_) | TypstError::PdfExport(_) => {
+                Self::new(Code::CompileError, error.to_string())
+            }
+            TypstError::Io(io_err) => {
+                let code = match io_err.kind() {
+                    std::io::ErrorKind::NotFound => Code::IoNotFound,
+                    std::io::ErrorKind::PermissionDenied => Code::IoPermissionDenied,
+                    _ => Code::IoError,
+                };
+                Self::new(code, io_err.to_string())
+            }
+            TypstError::Font(msg) => Self::invalid("fonts", msg),
+        }
     }
 }
 
@@ -149,12 +172,13 @@ unsafe fn free_utf16(ptr: *mut u16, len: i64) {
 /// `out` must be null or point to a writable `ErrorOut` whose strings are null
 /// or were written by this module.
 unsafe fn write_error(out: *mut ErrorOut, error: &FfiError) {
-    let Some(out) = (unsafe { out.as_mut() }) else {
+    if out.is_null() || !out.is_aligned() {
         return;
-    };
+    }
+    let out = unsafe { &mut *out };
     unsafe { free_error_strings(out) };
     out.code = error.code as i32;
-    (out.field, out.field_len) = match error.field {
+    (out.field, out.field_len) = match error.field.as_deref() {
         Some(field) => leak_utf16(field),
         None => (std::ptr::null_mut(), 0),
     };
@@ -203,8 +227,8 @@ pub unsafe fn guard(err: *mut ErrorOut, body: impl FnOnce() -> FfiResult<()>) ->
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bolivar_error_free(err: *mut ErrorOut) {
     no_unwind(|| {
-        if let Some(out) = unsafe { err.as_mut() } {
-            unsafe { free_error_strings(out) };
+        if !err.is_null() && err.is_aligned() {
+            unsafe { free_error_strings(&mut *err) };
         }
     });
 }
@@ -237,10 +261,13 @@ pub unsafe fn write_out<T>(out: *mut T, field: &'static str, value: T) -> FfiRes
     Ok(())
 }
 
-/// Refuse a null out-pointer, before any work whose result it would receive.
+/// Refuse a null or misaligned out-pointer, before any work whose result it would receive.
 pub fn require_out<T>(out: *mut T, field: &'static str) -> FfiResult<()> {
     if out.is_null() {
         return Err(FfiError::invalid(field, "out pointer is null"));
+    }
+    if !out.is_aligned() {
+        return Err(FfiError::invalid(field, "out pointer is misaligned"));
     }
     Ok(())
 }
@@ -270,7 +297,35 @@ pub unsafe fn slice<'a, T>(ptr: *const T, len: i64, field: &'static str) -> FfiR
     if ptr.is_null() {
         return Err(FfiError::invalid(field, "pointer is null"));
     }
-    Ok(unsafe { std::slice::from_raw_parts(ptr, len as usize) })
+    if !ptr.is_aligned() {
+        return Err(FfiError::invalid(field, "pointer is misaligned"));
+    }
+    let count = usize::try_from(len)
+        .map_err(|_| FfiError::invalid(field, "length exceeds addressable memory"))?;
+    let total_bytes = count
+        .checked_mul(size_of::<T>())
+        .ok_or_else(|| FfiError::invalid(field, "slice byte size overflows"))?;
+    if total_bytes > isize::MAX as usize {
+        return Err(FfiError::invalid(field, "slice exceeds isize::MAX bytes"));
+    }
+    Ok(unsafe { std::slice::from_raw_parts(ptr, count) })
+}
+
+/// Validate a filesystem path passed across FFI (non-blank, no NUL, no URL scheme).
+pub fn validate_path(path: &str) -> FfiResult<&str> {
+    if path.trim().is_empty() {
+        return Err(FfiError::new(Code::InvalidPath, "path is blank"));
+    }
+    if path.contains('\0') {
+        return Err(FfiError::new(Code::InvalidPath, "path contains NUL"));
+    }
+    if path.contains("://") {
+        return Err(FfiError::new(
+            Code::InvalidPath,
+            "path must be a file path, not a URL",
+        ));
+    }
+    Ok(path)
 }
 
 /// Read a C boolean byte. Anything but 0 or 1 is rejected rather than cast.
@@ -290,7 +345,13 @@ pub fn flag(byte: u8, field: &'static str) -> FfiResult<bool> {
 /// # Safety
 /// `ptr` must be null or a live handle of type `T` with no other borrow.
 pub unsafe fn handle_mut<'a, T>(ptr: *mut T) -> FfiResult<&'a mut T> {
-    unsafe { ptr.as_mut() }.ok_or_else(null_handle)
+    if ptr.is_null() {
+        return Err(null_handle());
+    }
+    if !ptr.is_aligned() {
+        return Err(FfiError::invalid("handle", "handle is misaligned"));
+    }
+    Ok(unsafe { &mut *ptr })
 }
 
 fn null_handle() -> FfiError {
@@ -302,7 +363,13 @@ fn null_handle() -> FfiError {
 /// # Safety
 /// `ptr` must be null or a live handle of type `T` with no mutable borrow.
 pub unsafe fn handle_ref<'a, T>(ptr: *const T) -> FfiResult<&'a T> {
-    unsafe { ptr.as_ref() }.ok_or_else(null_handle)
+    if ptr.is_null() {
+        return Err(null_handle());
+    }
+    if !ptr.is_aligned() {
+        return Err(FfiError::invalid("handle", "handle is misaligned"));
+    }
+    Ok(unsafe { &*ptr })
 }
 
 /// Take back a handle to consume it.
@@ -310,6 +377,12 @@ pub unsafe fn handle_ref<'a, T>(ptr: *const T) -> FfiResult<&'a T> {
 /// # Safety
 /// As for [`from_handle`].
 pub unsafe fn take_handle<T>(ptr: *mut T) -> FfiResult<Box<T>> {
+    if ptr.is_null() {
+        return Err(null_handle());
+    }
+    if !ptr.is_aligned() {
+        return Err(FfiError::invalid("handle", "handle is misaligned"));
+    }
     unsafe { from_handle(ptr) }.ok_or_else(null_handle)
 }
 
@@ -390,7 +463,7 @@ mod tests {
     fn flags_reject_bytes_other_than_zero_and_one() {
         assert_eq!(flag(0, "f"), Ok(false));
         assert_eq!(flag(1, "f"), Ok(true));
-        assert_eq!(flag(2, "f").unwrap_err().field, Some("f"));
+        assert_eq!(flag(2, "f").unwrap_err().field.as_deref(), Some("f"));
     }
 
     #[test]

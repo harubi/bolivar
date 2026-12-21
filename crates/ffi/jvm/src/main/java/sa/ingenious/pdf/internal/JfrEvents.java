@@ -27,6 +27,12 @@ final class JfrEvents {
     return event;
   }
 
+  static Events.CompileSpan compile() {
+    var event = new Compile();
+    event.begin();
+    return event;
+  }
+
   /** A document open. */
   @Name("sa.ingenious.bolivar.Open")
   @Label("Bolivar Open")
@@ -71,6 +77,35 @@ final class JfrEvents {
       if (shouldCommit()) {
         this.kind = kind;
         this.elements = elements;
+        commit();
+      }
+    }
+  }
+
+  /** One Typst compilation to PDF. */
+  @Name("sa.ingenious.bolivar.Compile")
+  @Label("Bolivar Compile")
+  @Category("Bolivar")
+  @Description("Compiling a PDF document with Typst in native code")
+  @StackTrace(false)
+  static final class Compile extends Event implements Events.CompileSpan {
+    @Label("Source")
+    @Description("typst, file, markdown, html, document")
+    String source = "";
+
+    @Label("Pages")
+    long pages;
+
+    @Label("PDF Size")
+    @DataAmount
+    long pdfBytes;
+
+    @Override
+    public void end(String source, long pages, long pdfBytes) {
+      if (shouldCommit()) {
+        this.source = source;
+        this.pages = pages;
+        this.pdfBytes = pdfBytes;
         commit();
       }
     }

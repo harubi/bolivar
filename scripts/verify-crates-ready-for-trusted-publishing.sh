@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CRATES=("bolivar-icu" "bolivar-core" "bolivar-cli")
+CRATES=("bolivar-icu" "bolivar-core" "bolivar-typst" "bolivar-cli")
 MISSING=()
 
 check_crate_exists() {
@@ -32,6 +32,7 @@ done
 if ((${#MISSING[@]} > 0)); then
   echo "Trusted Publishing cannot create new crates yet." >&2
   echo "Manual bootstrap publish required for: ${MISSING[*]}" >&2
-  echo "Publish each missing crate manually once (e.g. with a crates.io API token), then re-run release." >&2
+  echo "Publish each missing crate once and configure release.yml as a trusted publisher." >&2
+  echo "See CONTRIBUTING.md under 'First publication of a crate' before rerunning Release." >&2
   exit 1
 fi

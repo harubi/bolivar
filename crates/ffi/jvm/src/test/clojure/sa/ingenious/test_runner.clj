@@ -6,7 +6,8 @@
   '[sa.ingenious.golden-test
     sa.ingenious.pdf-test
     sa.ingenious.pdf-properties-test
-    sa.ingenious.pdf-budget-test])
+    sa.ingenious.pdf-budget-test
+    sa.ingenious.create-test])
 
 (defn -main [& _]
   (apply require namespaces)

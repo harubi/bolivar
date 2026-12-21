@@ -103,7 +103,16 @@ The release workflow at `.github/workflows/release.yml` is `workflow_dispatch` o
 - `fix:`, `perf:`, `refactor:`, `chore:`, `docs:`, `test:`, `ci:`, `build:` → patch
 - `feat!:`, `fix!:`, etc. or `BREAKING CHANGE:` footer → major
 
-Publishing crates, wheels, and JVM artifacts is automatic from that workflow. The `cargo publish` and `maturin publish` commands stay reserved for emergency manual fallback.
+The workflow publishes crates, wheels, and JVM artifacts automatically. Reserve manual publishing for the first release of a new crate or emergency recovery.
+
+### First publication of a crate
+
+If `./scripts/verify-crates-ready-for-trusted-publishing.sh` reports a missing crate, a maintainer must register it before dispatching the release. These steps use `bolivar-typst` as an example.
+
+1. Run `cargo publish --dry-run --locked -p bolivar-typst` and review the package and version. A real upload permanently reserves that version.
+2. Once approved, run `cargo publish --locked -p bolivar-typst` with a crates.io account authorized to create the crate.
+3. In the crate's [Trusted Publishing settings](https://crates.io/docs/trusted-publishing), allow the GitHub repository `harubi/bolivar` and workflow `release.yml`. The crates.io job uses no GitHub environment.
+4. Rerun `./scripts/verify-crates-ready-for-trusted-publishing.sh` to confirm registration. The script checks existence only. Verify the publisher settings separately before dispatching Release.
 
 ## Commit and PR conventions
 

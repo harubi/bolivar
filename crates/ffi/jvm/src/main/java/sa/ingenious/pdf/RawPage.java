@@ -165,6 +165,22 @@ public final class RawPage extends TextPage {
     return color(scolor, glyph);
   }
 
+  /**
+   * The non-stroking colour's components as an immutable list, shared across consecutive glyphs
+   * with the same colour, or null.
+   */
+  public @Nullable List<Double> glyphNonStrokingColorList(int glyph) {
+    return colorList(ncolor, glyph, true);
+  }
+
+  /**
+   * The stroking colour's components as an immutable list, shared across consecutive glyphs with
+   * the same colour, or null.
+   */
+  public @Nullable List<Double> glyphStrokingColorList(int glyph) {
+    return colorList(scolor, glyph, false);
+  }
+
   private double @Nullable [] color(int[] ranges, int glyph) {
     int start = ranges[2 * glyph];
     return start < 0 ? null : Arrays.copyOfRange(colorPool, start, ranges[2 * glyph + 1]);

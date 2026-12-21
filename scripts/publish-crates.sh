@@ -20,4 +20,5 @@ publish() {
 # Dependency order.
 publish bolivar-icu
 publish bolivar-core
+publish bolivar-typst
 publish bolivar-cli

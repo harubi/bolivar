@@ -441,32 +441,37 @@ pub fn page_text_built(page_index: usize, page: &LTPage) -> FfiResult<Built> {
     b.i32s(C::BoxLines).push(0);
     for text_box in page.text_layer() {
         let start = b.text_pos()?;
-        // Each line's text without bidi, moved here; joined into the box's only if bidi
-        // changed some line, which is rare: without bidi, output and plain text are one string.
-        let mut plain_lines: Vec<String> = Vec::new();
-        let mut all_equal = true;
+        // Only allocate a separate plain-text buffer if bidi actually changes a line in this box;
+        // without bidi differences, output and plain text share the same slice in `b.text`.
+        let mut plain_box: Option<String> = None;
         for line in text_box.lines() {
+            let line_start = b.text_pos()?;
             let raw = line.raw_text();
             let without_bidi = reorder_for_output(&raw);
             b.f64s(C::LineBbox).extend(bbox4(line.bbox()));
             match line.bidi().then(|| line.output_for(&raw)) {
                 Some(output) if *output != *without_bidi => {
+                    let buf = plain_box.get_or_insert_with(|| {
+                        String::from_utf16_lossy(b.text_slice(start, line_start))
+                    });
+                    buf.push_str(&without_bidi);
                     let range = b.text(&output)?;
                     b.i32s(C::LineText).extend(range);
-                    all_equal = false;
-                    b.defer(C::LineTextWithoutBidi, without_bidi.to_string());
+                    let owned_plain = match without_bidi {
+                        Cow::Owned(text) => text,
+                        Cow::Borrowed(_) => raw,
+                    };
+                    b.defer(C::LineTextWithoutBidi, owned_plain);
                 }
                 _ => {
+                    if let Some(buf) = &mut plain_box {
+                        buf.push_str(&without_bidi);
+                    }
                     let range = b.text(&without_bidi)?;
                     b.i32s(C::LineText).extend(range);
                     b.i32s(C::LineTextWithoutBidi).extend(range);
                 }
             }
-            let without_bidi = match without_bidi {
-                Cow::Owned(text) => Some(text),
-                Cow::Borrowed(_) => None,
-            }
-            .unwrap_or(raw);
             for character in line.elements().filter_map(ElementRef::as_char) {
                 let font = b.intern(FONT, character.fontname())?;
                 let text = b.intern_glyph(character.get_text())?;
@@ -476,15 +481,13 @@ pub fn page_text_built(page_index: usize, page: &LTPage) -> FfiResult<Built> {
                     b.f64s(C::GlyphSize).push(character.size());
                 }
             }
-            plain_lines.push(without_bidi);
         }
         let end = b.text_pos()?;
         b.f64s(C::BoxBbox).extend(bbox4(text_box.bbox()));
         b.i32s(C::BoxText).extend([start, end]);
-        if all_equal {
-            b.i32s(C::BoxTextWithoutBidi).extend([start, end]);
-        } else {
-            b.defer(C::BoxTextWithoutBidi, plain_lines.concat());
+        match plain_box {
+            None => b.i32s(C::BoxTextWithoutBidi).extend([start, end]),
+            Some(plain) => b.defer(C::BoxTextWithoutBidi, plain),
         }
         let lines = to_i32(b.i32s(C::LineText).len() / 2, "lines")?;
         b.i32s(C::BoxLines).push(lines);
@@ -722,6 +725,46 @@ pub(crate) mod tests {
             "no copy without bidi"
         );
         assert_eq!(vw.ranges("BoxTextWithoutBidi"), vo.ranges("BoxText"));
+    }
+
+    #[test]
+    fn page_text_backfills_plain_box_across_multi_line_bidi() {
+        let mixed = |bidi: bool| {
+            let visual = [
+                "a", "b", " ", "ﺔ", "ﻴ", "ﺑ", "ﺮ", "ﻌ", "ﻟ", "ﺍ", " ", "1", "2",
+            ];
+            let mut l = line(&visual.map(|g| (g, "F", 10.0)));
+            l.analyze();
+            l.set_bidi(bidi);
+            l
+        };
+        let with = page_text_built(
+            0,
+            &page_of(vec![
+                line(&[("H", "F", 10.0), ("i", "F", 10.0)]),
+                mixed(true),
+                line(&[("E", "F", 10.0), ("n", "F", 10.0), ("d", "F", 10.0)]),
+            ]),
+        )
+        .unwrap();
+        let without = page_text_built(
+            0,
+            &page_of(vec![
+                line(&[("H", "F", 10.0), ("i", "F", 10.0)]),
+                mixed(false),
+                line(&[("E", "F", 10.0), ("n", "F", 10.0), ("d", "F", 10.0)]),
+            ]),
+        )
+        .unwrap();
+        let (vw, vo) = (
+            View(&with, &page_text::SCHEMA),
+            View(&without, &page_text::SCHEMA),
+        );
+        assert_eq!(vw.ranges("LineText")[0].as_deref(), Some("Hi"));
+        assert_eq!(vw.ranges("LineText")[2].as_deref(), Some("End"));
+        assert_eq!(vw.ranges("LineTextWithoutBidi"), vo.ranges("LineText"));
+        assert_eq!(vw.ranges("BoxTextWithoutBidi"), vo.ranges("BoxText"));
+        assert_ne!(vw.ranges("BoxText"), vw.ranges("BoxTextWithoutBidi"));
     }
 
     #[test]

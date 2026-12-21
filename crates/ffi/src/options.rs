@@ -533,7 +533,11 @@ mod tests {
     use super::*;
 
     fn field<T: std::fmt::Debug>(result: FfiResult<T>) -> Option<&'static str> {
-        result.unwrap_err().field
+        match result.unwrap_err().field {
+            Some(std::borrow::Cow::Borrowed(s)) => Some(s),
+            Some(std::borrow::Cow::Owned(s)) => panic!("expected static field name, got {s}"),
+            None => None,
+        }
     }
 
     #[test]
@@ -737,7 +741,7 @@ mod tests {
             raw.pages = pages.as_ptr();
             raw.pages_len = 1;
             let error = unsafe { CursorArgs::from_raw(&raw) }.unwrap_err();
-            assert_eq!(error.field, Some("pages"));
+            assert_eq!(error.field.as_deref(), Some("pages"));
             assert!(
                 error.message.contains("from 1 to 4294967295"),
                 "{}",

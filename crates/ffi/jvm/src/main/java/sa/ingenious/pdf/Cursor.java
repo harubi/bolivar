@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
 import sa.ingenious.pdf.internal.Columns;
 import sa.ingenious.pdf.internal.Native;
 import sa.ingenious.pdf.internal.NativeResource;
+import sa.ingenious.pdf.internal.ReadNative;
 import sa.ingenious.pdf.internal.Schema;
 
 /**
@@ -48,7 +49,7 @@ public final class Cursor<T> implements Iterator<T>, Iterable<T>, AutoCloseable 
   private boolean exhausted;
 
   Cursor(MemorySegment handle, Schema.Kind kind, Decoder<T> decoder) {
-    this.resource = new NativeResource(this, handle, Native::cursorFree);
+    this.resource = new NativeResource(this, handle, ReadNative::cursorFree);
     this.kind = kind;
     this.decoder = decoder;
   }
@@ -59,7 +60,7 @@ public final class Cursor<T> implements Iterator<T>, Iterable<T>, AutoCloseable 
       return null;
     }
     try {
-      return Native.cursorNext(resource.handle(), scratch, kind);
+      return ReadNative.cursorNext(resource.handle(), scratch, kind);
     } catch (PdfException.Cancelled cancelled) {
       if (closing) {
         return null;
@@ -130,7 +131,7 @@ public final class Cursor<T> implements Iterator<T>, Iterable<T>, AutoCloseable 
       return;
     }
     try {
-      Native.cursorCancel(resource.handle());
+      ReadNative.cursorCancel(resource.handle());
     } finally {
       resource.release(stamp);
       Reference.reachabilityFence(this);

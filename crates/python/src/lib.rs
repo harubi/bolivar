@@ -9,6 +9,7 @@
 mod casting;
 mod codec;
 mod convert;
+mod create;
 mod document;
 mod font;
 mod image;
@@ -30,6 +31,7 @@ fn _bolivar(m: &Bound<'_, PyModule>) -> PyResult<()> {
     params::register(m)?;
     casting::register(m)?;
     codec::register(m)?;
+    create::register(m)?;
     document::register(m)?;
     font::register(m)?;
     image::register(m)?;
